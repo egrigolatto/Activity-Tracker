@@ -176,6 +176,13 @@ Convención de referencias: `source-brief §n` refiere al brief original archiva
 - **Alternativas**: ramas desde el día 1 (coste sin beneficio con BD vacía); never branch (riesgo sobre datos reales en la fase del temporizador).
 - **Consecuencias**: `.neon` queda apuntando a `production`; cuando se active, la convención de nombres será `dev-faseN-<feature>` y `neon env pull --no-env-pull` queda prohibido para no pisar `.env.local` (usar `neon env pull --file .env.neon-branch`).
 
+### D-26 — Licencia MIT
+- **Fecha**: 2026-12-09 · **Estado**: Confirmado (cierra P-05)
+- **Contexto**: el repo es público desde el inicio y el proyecto tiene vocación de portfolio.
+- **Decisión**: MIT (archivo `LICENSE`, copyright 2026 Emanuel Grigolatto).
+- **Alternativas**: AGPL (protege mejoras del servicio, fricciona adopción y no hay modelo de negocio definido); Apache-2.0 (patentes explícitas, texto más largo — innecesario para el alcance); sin licencia (equivale a todos los derechos reservados, incompatible con portfolio).
+- **Consecuencias**: máxima interoperabilidad y señal estándar de open source en portfolio; si a futuro se ofrece como SaaS pago, re-licenciar desde MIT es viable (autor único).
+
 ## Cuestiones pendientes
 
 | ID | Tema | Qué falta para resolverlo |
@@ -184,7 +191,7 @@ Convención de referencias: `source-brief §n` refiere al brief original archiva
 | P-02 | Plan/dominio de Vercel y estrategia de envs de producción | Decisión en Fase 7. |
 | P-03 | Diseño visual del dashboard y onboarding de primera visita | Maquetación en Fases 4/6; puede ser manual. |
 | P-04 | Calibración de umbrales D-13 y tolerancia D-05 con uso real | Tras 2 semanas de uso personal. |
-| P-05 | Licencia del repositorio (portfolio público) | Decisión del usuario antes del repo público. |
+| P-05 | Licencia del repositorio (portfolio público) | **Cerrada 2026-12-09**: MIT (archivo `LICENSE` en la raíz; ver D-26). |
 | P-06 | Validación de los criterios de éxito 1–2 de product-overview.md (uso personal y tiempo de lectura del dashboard) | Uso real post-MVP. |
 | P-07 | ¿Añadir heartbeat para sincronización real entre pestañas/dispositivos? | Solo si post-MVP el uso multi-dispositivo lo exige (D-15). |
 | P-08 | Ubicación de preferencias de Pomodoro por usuario (M-01) | Diseño de detalle en Fase 5. |

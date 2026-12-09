@@ -85,4 +85,4 @@ Fase 0 (documentación) completada. Las fases 1–7 —bootstrap, autenticación
 
 ## Licencia
 
-Por definir ([docs/decisions.md](docs/decisions.md), P-05).
+MIT — ver [LICENSE](LICENSE) (D-26).
