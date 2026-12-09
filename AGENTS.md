@@ -22,7 +22,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 **Stack vigente**: Next.js 16 (App Router, `cacheComponents: true` — todo contenido dinámico va en `<Suspense>`/`connection()`), React 19, TypeScript estricto, Tailwind CSS 4, pnpm. Drizzle/Neon y Auth.js se integran en esta misma fase.
 
-**Comandos**: `pnpm dev` | `pnpm build` | `pnpm lint`. Scripts `typecheck`, `test`, `test:e2e` y `db:*` se agregan en T1.2/T1.3 (no asumir que existen antes).
+**Comandos**: `pnpm dev` | `pnpm build` | `pnpm lint` | `pnpm typecheck` | `pnpm test` | `pnpm format` | `pnpm db:generate` | `pnpm db:migrate` | `pnpm db:studio`. Variables en `.env.example` (copiar a `.env.local`). El harness e2e (Playwright, `test:e2e`) se agrega en Fase 2.
 
 **Reglas inquebrantables** (detalle en `docs/product/business-rules.md` y `docs/decisions.md`):
 1. No almacenar valores derivados (días sin actividad, tiempo total, última actividad): siempre en consulta (RNF-12).

@@ -38,10 +38,11 @@ Las referencias RF-xx / RN-xx / RNF-xx / HU-xx apuntan a los documentos de `docs
   - Scripts: `dev`, `build`, `lint`, `typecheck`, `format`, `format:check`, `test`, `test:watch` (los `db:*` entran en T1.3 y `test:e2e` con Playwright en Fase 2, para no dejar scripts muertos).
   - Criterio de aceptación: `pnpm lint && pnpm typecheck` verdes en un repo limpio.
   - **Hecho 2026-12-08**: Prettier 3 + eslint-config-prettier (flat config) + Vitest 5 (smoke test en verde); `@types/node` subido a ^24 (coincide con el runtime y resuelve peer de Vitest). Caveat conocido: peer warnings de `eslint-config-next` (plugins que declaran soporte hasta ESLint 9 sobre ESLint 10) — lint funciona; herencia del template.
-- [ ] T1.3 Esquema Drizzle + conexión a Neon + migraciones
+- [x] T1.3 Esquema Drizzle + conexión a Neon + migraciones
   - Componentes: `src/db/` (cliente y configuración Drizzle; el schema de negocio se define en la fase correspondiente), `drizzle/` migraciones, `.env.example` con `DATABASE_URL`, `AUTH_SECRET`, `AUTH_URL` (variables de email se añaden en T2.4).
   - Dependencias: T1.1.
   - Criterio de aceptación: `pnpm db:generate && pnpm db:migrate` aplican contra Neon sin errores; smoke test de conexión en Vitest. (RNF-05, RNF-06)
+  - **Hecho 2026-12-09**: driver `neon-serverless` (Pool con transacciones), `db:migrate` aplicado contra Neon real, smoke `select 1` en verde, `db:generate` no-op válido con schema vacío (esperado; primera migración real en T2.1). `vitest.setup.ts` carga `.env.local` para tests; `.env.example` documenta claves; `allowBuilds.esbuild` aprobado para drizzle-kit.
 - [ ] T1.4 Instalar Auth.js sin flujos todavía
   - Componentes: `src/lib/auth.ts` con adapter Drizzle y provider Credentials stub.
   - Dependencias: T1.3.
