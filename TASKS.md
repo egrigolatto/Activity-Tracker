@@ -48,9 +48,10 @@ Las referencias RF-xx / RN-xx / RNF-xx / HU-xx apuntan a los documentos de `docs
   - Dependencias: T1.3.
   - Criterio de aceptación: proyecto compila con Auth.js configurado; no hay páginas de login aún.
   - **Hecho 2026-12-09**: `next-auth@5.0.0-beta.32` (canal beta: la doc oficial exige estrategia `jwt` con Credentials → registrada D-22, que corrige D-04; `@auth/drizzle-adapter` desinstalado por especulativo). `src/lib/auth.ts` con provider Credentials en stub (`authorize → null`) + route handler `/api/auth/[...nextauth]`. Smoke en `next start`: `/api/auth/providers` y `/api/auth/csrf` responden OK. `AUTH_SECRET` generado en `.env.local` (sin exponer). Nota: las `sessions` del DOMINIO (temporizador) no se tocan aquí — llegan en Fase 5.
-- [ ] T1.5 CI con GitHub Actions
+- [x] T1.5 CI con GitHub Actions
   - Objetivo: `lint`, `typecheck`, `test` en cada push/PR.
   - Criterio de aceptación: pipeline verde en rama principal.
+  - **Hecho 2026-12-09**: workflow `CI` (format:check + lint + typecheck + test + build) en push/PR a main/develop; run 48300745477 verde. Dos hallazgos de la primera corrida: (a) `tsc` a limpio necesita los tipos de rutas de Next → el script `typecheck` ahora corre `next typegen` primero (fix d6337c4); (b) actions actualizadas a checkout@v7/setup-node@v7/pnpm-action-setup@v6 (warning Node 20). Repo remoto: github.com/egrigolatto/Activity-Tracker (público, MIT).
 - [ ] T1.6 Deploy "hello" en Vercel con Neon de producción
   - Criterio de aceptación: preview deploy accesible; app lee `DATABASE_URL` de entorno.
 
