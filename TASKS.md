@@ -1,7 +1,7 @@
 # Plan de tareas — Activity Tracker
 
 > Última actualización: 2026-12-08
-> Estado general: Fase 0 completada — próxima: Fase 1 (pendiente de aprobación para iniciar implementación)
+> Estado general: En curso — Fase 1 (T1.1 ✅, siguiente: T1.2)
 
 ## Definición de terminado (por tarea)
 
@@ -28,14 +28,16 @@ Las referencias RF-xx / RN-xx / RNF-xx / HU-xx apuntan a los documentos de `docs
 
 ## Fase 1 — Bootstrap técnico
 
-- [ ] T1.1 Crear proyecto Next.js + TypeScript + Tailwind con pnpm
+- [x] T1.1 Crear proyecto Next.js + TypeScript + Tailwind con pnpm
   - Objetivo: base de la aplicación corriendo.
   - Componentes: `src/app/` (layout raíz, página placeholder), `tsconfig.json` estricto.
   - Dependencias: ninguna.
   - Criterio de aceptación: `pnpm dev` sirve la app sin errores; TS en `strict`. (RNF-08)
-- [ ] T1.2 Tooling de calidad: ESLint, Prettier, scripts de package
-  - Scripts: `dev`, `build`, `lint`, `typecheck`, `test`, `test:e2e`, `db:generate`, `db:migrate`, `db:studio`.
+  - **Hecho 2026-12-08**: Next 16.5.1 + React 19.3.1 + Tailwind 4; `pnpm build` en verde. El template trae `cacheComponents` y `partialPrefetching` activados (ver D-20). Scaffold generado en temp y fusionado respetando `docs/`; `.gitignore` con excepción `!.env.example`; AGENTS.md extendido con contexto de proyecto.
+- [x] T1.2 Tooling de calidad: ESLint, Prettier, scripts de package
+  - Scripts: `dev`, `build`, `lint`, `typecheck`, `format`, `format:check`, `test`, `test:watch` (los `db:*` entran en T1.3 y `test:e2e` con Playwright en Fase 2, para no dejar scripts muertos).
   - Criterio de aceptación: `pnpm lint && pnpm typecheck` verdes en un repo limpio.
+  - **Hecho 2026-12-08**: Prettier 3 + eslint-config-prettier (flat config) + Vitest 5 (smoke test en verde); `@types/node` subido a ^24 (coincide con el runtime y resuelve peer de Vitest). Caveat conocido: peer warnings de `eslint-config-next` (plugins que declaran soporte hasta ESLint 9 sobre ESLint 10) — lint funciona; herencia del template.
 - [ ] T1.3 Esquema Drizzle + conexión a Neon + migraciones
   - Componentes: `src/db/` (cliente y configuración Drizzle; el schema de negocio se define en la fase correspondiente), `drizzle/` migraciones, `.env.example` con `DATABASE_URL`, `AUTH_SECRET`, `AUTH_URL` (variables de email se añaden en T2.4).
   - Dependencias: T1.1.

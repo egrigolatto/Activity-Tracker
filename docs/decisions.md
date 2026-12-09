@@ -141,6 +141,20 @@ Convención de referencias: `source-brief §n` refiere al brief original archiva
 - **Alternativas**: reescribir todas las citas hacia secciones de product-overview (se pierde el documento de origen); mantener un analysis-log aparte (cuarto espacio de IDs por mantener).
 - **Consecuencias**: trazabilidad de requisito → decisión → tarea verificable por un tercero; valor de portfolio del enfoque spec-driven.
 
+### D-20 — Adoptar los defaults del template Next 16.5.1 (Cache Components + Partial Prefetching)
+- **Fecha**: 2026-12-08 · **Estado**: Confirmado (con opción de revisión en Fase 2)
+- **Contexto**: el scaffold oficial de Next 16.5.1 viene con `cacheComponents: true` y `partialPrefetching: true` habilitados por defecto.
+- **Decisión**: mantener los defaults; la UI de auth/dashboard se construirá respetando el modelo (contenido dinámico dentro de `<Suspense>`/`connection()`), apoyándonos en la skill `next-cache-components-adoption`.
+- **Alternativas**: desactivar `cacheComponents` (comportamiento clásico; menos fricción inicial pero contradice la convención vigente del framework y su valor de portfolio).
+- **Consecuencias**: riesgo conocido de fricción con Auth.js en rutas dinámicas; si Fase 2 lo comprueba costoso, se reabre esta decisión (marcar D-20 como Superado por su reemplazo).
+
+### D-21 — Skills de agente versionadas en el repositorio
+- **Fecha**: 2026-12-08 · **Estado**: Confirmado
+- **Contexto**: `npx autoskills` instaló 10 skills detectadas para el stack; el usuario aprobó solo 6 (descartadas: seo, typescript-advanced-types, nodejs-backend-patterns, nodejs-best-practices).
+- **Decisión**: conservar `.agents/skills/` (6) + `skills-lock.json` commiteados, con el lockfile depurado para reflejar exactamente lo instalado.
+- **Alternativas**: no versionar skills (setup no reproducible); instalar las 10 (ruido y skills no aplicables al dominio).
+- **Consecuencias**: guías de cache-components, React, Tailwind, a11y y diseño disponibles para todo agente que trabaje el repo; ~704 KB.
+
 ## Cuestiones pendientes
 
 | ID | Tema | Qué falta para resolverlo |
