@@ -186,9 +186,9 @@ Convención de referencias: `source-brief §n` refiere al brief original archiva
 ### D-27 — Despliegue Vercel: proyecto recreado, integración git y rama de producción
 - **Fecha**: 2026-12-09 · **Estado**: Confirmado (con el OK del usuario al borrado/recreación)
 - **Contexto**: el proyecto Vercel original se importó cuando `main` solo tenía docs; quedó en estado inconsistente (deployments `Ready` con build válido que el edge devolvía 404 en todas las URLs, incluidos redeploys). Sumado: Vercel Authentication activa para producción.
-- **Decisión**: borrar y recrear el proyecto (mismo nombre), migrar `DATABASE_URL`/`AUTH_SECRET` por API sin exponer valores, desplegar vía CLI `--prod`, conectar la GitHub App desde el dashboard y fijar **`productionBranch = main`** con **SSO protection OFF** (producción pública; el acceso a datos lo dará Auth.js en Fase 2). Dominio: `activity-tracker-delta-sand.vercel.app`.
+- **Decisión**: borrar y recrear el proyecto (mismo nombre), migrar `DATABASE_URL`/`AUTH_SECRET` por API sin exponer valores, desplegar vía CLI `--prod`, conectar la GitHub App desde el dashboard y fijar **`productionBranch = main`**. La **protección de deploys la gestiona el usuario**: eligió dejar **Vercel Deployment Protection activada** (`all_except_custom_domains`); al momento de este cierre la URL de producción responde **200 anónimo** (verificado). Dominio: `activity-tracker-delta-sand.vercel.app`.
 - **Alternativas**: ticket a soporte (lento), dejar el proyecto roto y usar otro nombre (ensucia cuenta/portfolio), protección ON en producción (incompatible con demo pública).
-- **Consecuencias**: push a `main` → deploy de producción; push a `develop`/PR → preview; si la protección volviera a activarse sola (pasó una vez al linkear), reverificar `ssoProtection: null`. Cerrar Fase 2 debería incluir un smoke post-deploy automatizado (candidato a T7).
+- **Consecuencias**: push a `main` → deploy de producción; push a `develop`/PR → preview. La política de protección es decisión del usuario (no tocar `ssoProtection` desde el agente sin pedido explícito); si el demo público empieza a pedir login Vercel, el ajuste está en Settings → Deployment Protection → Production. Cerrar Fase 2 debería incluir un smoke post-deploy automatizado (candidato a T7).
 
 ## Cuestiones pendientes
 
