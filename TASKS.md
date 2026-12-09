@@ -43,10 +43,11 @@ Las referencias RF-xx / RN-xx / RNF-xx / HU-xx apuntan a los documentos de `docs
   - Dependencias: T1.1.
   - Criterio de aceptación: `pnpm db:generate && pnpm db:migrate` aplican contra Neon sin errores; smoke test de conexión en Vitest. (RNF-05, RNF-06)
   - **Hecho 2026-12-09**: driver `neon-serverless` (Pool con transacciones), `db:migrate` aplicado contra Neon real, smoke `select 1` en verde, `db:generate` no-op válido con schema vacío (esperado; primera migración real en T2.1). `vitest.setup.ts` carga `.env.local` para tests; `.env.example` documenta claves; `allowBuilds.esbuild` aprobado para drizzle-kit.
-- [ ] T1.4 Instalar Auth.js sin flujos todavía
+- [x] T1.4 Instalar Auth.js sin flujos todavía
   - Componentes: `src/lib/auth.ts` con adapter Drizzle y provider Credentials stub.
   - Dependencias: T1.3.
   - Criterio de aceptación: proyecto compila con Auth.js configurado; no hay páginas de login aún.
+  - **Hecho 2026-12-09**: `next-auth@5.0.0-beta.32` (canal beta: la doc oficial exige estrategia `jwt` con Credentials → registrada D-22, que corrige D-04; `@auth/drizzle-adapter` desinstalado por especulativo). `src/lib/auth.ts` con provider Credentials en stub (`authorize → null`) + route handler `/api/auth/[...nextauth]`. Smoke en `next start`: `/api/auth/providers` y `/api/auth/csrf` responden OK. `AUTH_SECRET` generado en `.env.local` (sin exponer). Nota: las `sessions` del DOMINIO (temporizador) no se tocan aquí — llegan en Fase 5.
 - [ ] T1.5 CI con GitHub Actions
   - Objetivo: `lint`, `typecheck`, `test` en cada push/PR.
   - Criterio de aceptación: pipeline verde en rama principal.
@@ -56,11 +57,11 @@ Las referencias RF-xx / RN-xx / RNF-xx / HU-xx apuntan a los documentos de `docs
 ## Fase 2 — Autenticación y aislamiento
 
 - [ ] T2.1 Tabla `user` + registro con validación Zod
-  - Componentes: `src/db/schema` (user), server action `register`, página `/register`.
+  - Componentes: `src/db/schema` (user con columnas compatibles con Auth.js adapter: email UK, password_hash nullable, email_verified, name/image, session_version default 0; D-22/D-24), server action `register`, página `/register`.
   - Criterio de aceptación: email único, password hasheada con argon2id (RNF-01, D-16), errores de formulario claros. (RF-01)
-- [ ] T2.2 Login + sesiones en BD + logout
+- [ ] T2.2 Login + sesión JWE + logout con `sessionVersion`
   - Dependencias: T2.1.
-  - Criterio de aceptación: sesión sobrevive reload; logout la invalida en servidor. (RF-02, RF-03)
+  - Criterio de aceptación: sesión sobrevive reload (cookie JWE); logout elimina la cookie; el callback valida `sessionVersion` contra BD y un cambio de contraseña invalida sesiones previas. (RF-02, RF-03, D-22)
 - [ ] T2.3 Middleware de rutas protegidas
   - Criterio de aceptación: sin sesión → redirect a `/login`; con sesión → no puede volver a páginas de auth. (RF-06)
 - [ ] T2.4 Recuperación de contraseña por email
@@ -72,6 +73,11 @@ Las referencias RF-xx / RN-xx / RNF-xx / HU-xx apuntan a los documentos de `docs
 - [ ] T2.6 Suite de aislamiento y e2e de auth
   - Objetivo: Playwright cubre registro→login→logout→ruta protegida, reset y acceso cruzado U2→recursos de U1 (RF-05, en lo existente); Vitest cubre esquemas.
   - Criterio de aceptación: escenarios de testing-strategy.md Fase 2 en verde.
+- [ ] T2.7 Sign-in con Google (D-24)
+  - Componentes: re-instalar `@auth/drizzle-adapter` con tablas `accounts`/`verification_tokens`, provider Google (`allowDangerousEmailAccountLinking` + `email_verified`), botones en `/login` y `/register`, envs `AUTH_GOOGLE_ID`/`AUTH_GOOGLE_SECRET`.
+  - Prequisito del usuario: OAuth client en Google Cloud Console (authorized redirect `http://localhost:3000/api/auth/callback/google` + el de producción en Vercel).
+  - Dependencias: T2.2.
+  - Criterio de aceptación (RF-33): primer ingreso Google crea user+account; login Google con email ya registrado (password) accede a la misma cuenta; cuenta sin password no recibe token de reset; tests de link y no-duplicación en verde.
 
 ---
 

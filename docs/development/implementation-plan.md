@@ -25,8 +25,8 @@ Análisis funcional, reglas, alcance, arquitectura conceptual y plan. Salida: es
 
 ### Fase 2 — Autenticación y aislamiento
 
-**Objetivo**: un usuario puede registrarse, entrar, salir, recuperar su contraseña y sus datos son invisibles para otros.
-**Contenido**: schema `User`; registro/login/logout con sesiones en BD; páginas de auth; middleware de rutas protegidas; flujo de reset con proveedor de email (resuelve P-01); rate limiting (RNF-03); tests de aislamiento multiusuario.
+**Objetivo**: un usuario puede registrarse (email/contraseña o Google), entrar, salir, recuperar su contraseña y sus datos son invisibles para otros.
+**Contenido**: schema `User` (adapter-compatible, D-22/D-24); registro/login/logout con sesión JWE + `sessionVersion`; sign-in Google (T2.7); páginas de auth; middleware de rutas protegidas; flujo de reset con proveedor de email (resuelve P-01); rate limiting (RNF-03); tests de aislamiento multiusuario.
 **Depende de**: Fase 1. **Criterio de salida**: e2e de auth completo verde; ninguna ruta privada accesible sin sesión; prueba U1↛U2 verde.
 
 ### Fase 3 — Actividades

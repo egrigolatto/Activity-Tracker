@@ -10,6 +10,7 @@
 erDiagram
   USER ||--o{ ACTIVITY : posee
   USER ||--o{ SESSION : registra
+  USER ||--o{ ACCOUNT : tiene
   ACTIVITY }o--|| CATEGORY : clasifica_en
   ACTIVITY ||--o{ SESSION : acumula
   SESSION ||--o{ FOCUS_INTERVAL : contiene
@@ -17,8 +18,18 @@ erDiagram
   USER {
     uuid id PK
     string email UK
-    string password_hash
+    string password_hash "nullable — cuentas Google puras (D-24)"
+    datetime email_verified "nullable"
+    string name "opcional"
+    string image "opcional (avatar)"
+    int session_version "revocación D-22"
     datetime created_at
+  }
+  ACCOUNT {
+    uuid id PK
+    uuid user_id FK
+    string provider "google (Auth.js adapter)"
+    string provider_account_id
   }
   CATEGORY {
     uuid id PK
@@ -57,7 +68,7 @@ erDiagram
 ## Responsabilidades por entidad
 
 ### User
-Identidad y aislamiento (RN-01, RN-15). No contiene preferencias de producto en el MVP (config del Pomodoro vive en la sesión/usuario después; ver Pendientes). Reglas: el email es único; la credencial se almacena hasheada (RNF-01).
+Identidad y aislamiento (RN-01, RN-15). No contiene preferencias de producto en el MVP (config del Pomodoro vive en la sesión/usuario después; ver Pendientes). Reglas: el email es único; la credencial se almacena hasheada con argon2id (RNF-01/D-16) y es **nullable** para cuentas creadas solo por Google (D-24); `session_version` soporta la revocación de sesiones JWE (D-22); `accounts` persiste los enlaces OAuth del adapter.
 
 ### Category
 Clasificación predefinida, compartida entre usuarios (tabla seed, D-12). Sin lógica de negocio; un `slug` estable permite referencias sin acoplarse al id numérico.

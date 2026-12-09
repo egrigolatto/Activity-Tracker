@@ -22,7 +22,7 @@ Centralizar actividades que suelen quedar abandonadas entre alternancias de foco
 | Framework full-stack | Next.js (App Router) + React | Backend y frontend en una sola aplicación, sin servicio independiente |
 | Lenguaje | TypeScript (estricto) | Tipado extremo a extremo y refactor seguro |
 | Gestor de paquetes | pnpm | Rápido, eficiente en disco, estándar moderno |
-| Autenticación | Auth.js (NextAuth v5) — Credentials + sesiones en BD | Logout revocable sin proveedor externo (D-04) |
+| Autenticación | Auth.js (NextAuth v5) — Credentials + Google OAuth, sesión JWE con revocación por `sessionVersion` | Patrón oficial para Credentials; sin proveedor externo de auth (D-04/D-22/D-24) |
 | Base de datos | PostgreSQL (Neon) | Relacional, integridad referencial, free tier suficiente |
 | ORM / Migraciones | Drizzle ORM | Ligero, SQL-first, gran integración con TypeScript |
 | Validación | Zod | Un esquema de validación compartido cliente/servidor |
@@ -61,6 +61,7 @@ Nota: Auth.js se instalará desde el paquete `next-auth` (v5); confirmar canal/v
 | `DATABASE_URL` | Conexión a Neon/PostgreSQL |
 | `AUTH_SECRET` | Firma de cookies de Auth.js |
 | `AUTH_URL` | URL base de la app (local/preview/prod) |
+| `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | OAuth de Google (T2.7, D-24) — los crea el usuario en Google Cloud Console |
 | `EMAIL_API_KEY` / credenciales SMTP | Envío de recuperación de contraseña (P-01) |
 
 ## Documentación

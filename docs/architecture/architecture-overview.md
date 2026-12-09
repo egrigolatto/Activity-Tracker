@@ -16,7 +16,7 @@ Aplicación **full-stack monolítica en Next.js (App Router)**: una única base 
 | Paquetes | pnpm | Rápido y eficiente | Confirmado |
 | Base de datos | PostgreSQL (Neon) | Relacional natural para User/Activity/Session/Interval; free tier | Confirmado (Neon como proveedor propuesto y aprobado; migrable) |
 | ORM | Drizzle ORM + drizzle-kit | SQL-first, tipos end-to-end, migraciones versionadas | Confirmado |
-| Autenticación | Auth.js (NextAuth v5), provider Credentials, adapter Drizzle, sesiones en BD | Cierre de sesión revocable, sin proveedor externo, simple | Confirmado (D-04) |
+| Autenticación | Auth.js (NextAuth v5), provider Credentials, estrategia `jwt` + `sessionVersion` (D-22) | Patrón oficial para Credentials; revocación vía versión de sesión; sin adapter | Confirmado (D-04/D-22) |
 | Validación | Zod | Esquemas compartidos cliente/servidor | Confirmado |
 | Estilos | Tailwind CSS + componentes ligeros | Velocidad, responsive | Confirmado |
 | Tests | Vitest (unit/integración) + Playwright (e2e) | Ver testing-strategy.md | Confirmado |
@@ -72,6 +72,7 @@ Ver detalle en [domain-model.md](domain-model.md). Resumen:
 
 ```
 User 1─n Activity 1─n Session 1─n FocusInterval
+User 1─n Account (OAuth, Auth.js adapter — D-24)
 Category (tabla seed) ← Activity
 ```
 
@@ -115,8 +116,8 @@ activity-tracker/
 - **Descartadas**: Express/Fastify aparte (complejidad operativa sin beneficio en esta escala); Remix/SvelteKit (ecosistema menos alineado con el stack pedido).
 
 ### Autenticación
-- **Elegida**: Auth.js Credentials + sesiones en BD — revocables, sin dependencia de proveedor externo.
-- **Descartadas**: JWT propio (más superficie de error: refresh, revocación); Clerk/Auth0 (coste o cuenta externa, menos mérito de portfolio).
+- **Elegida**: Auth.js Credentials con sesión JWE + `sessionVersion` (D-22) — estándar del ecosistema, revocación en BD-verify sin tablas extra de sesión.
+- **Descartadas**: sesiones en BD vía adapter (la doc de Auth.js lo prohíbe con Credentials); cookies de sesión 100% propias (más código y consultas por request); JWT firmado a mano (más superficie de error: refresh, rotación); Clerk/Auth0/Neon Auth (cuenta o coste externo, menos mérito de portfolio, reabriría D-09).
 
 ### Base de datos
 - **Elegida**: Neon — Postgres puro para Drizzle, free tier, driver serverless.

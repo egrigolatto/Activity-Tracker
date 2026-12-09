@@ -8,4 +8,3 @@ for (const file of [".env.local", ".env"]) {
     // siguiente candidato
   }
 }
-

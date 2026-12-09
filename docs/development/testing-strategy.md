@@ -43,6 +43,7 @@ Flujos críticos por fase (cada uno marcado con su fase de implementación):
 | --- | --- | --- |
 | Registro → login → logout → acceso protegido rechazado | RF-01..03, RF-06 | 2 |
 | Reset de contraseña (con casilla de email de test o mock del proveedor) | RF-04 | 2 |
+| Primer ingreso Google crea cuenta; segundo login con email coincidente enlaza sin duplicar (OAuth mockeado o cuenta de test) | RF-33, D-24 | 2 |
 | U2 no puede abrir URL de actividad/sesión de U1 | RF-05 | 2/3 |
 | CRUD de actividad + borrado con confirmación y cascada | RF-07..11 | 3 |
 | Dashboard con actividades sin sesiones y estados mixtos (validación parcial, D-18) | RF-13..17 | 4 |
