@@ -1,0 +1,113 @@
+# Plan de tareas — Activity Tracker
+
+> Última actualización: 2026-12-08
+> Estado general: Fase 0 completada — próxima: Fase 1 (pendiente de aprobación para iniciar implementación)
+
+## Definición de terminado (por tarea)
+
+- [ ] Código funcionando en local con la regla de negocio aplicable verificada.
+- [ ] Tests asociados escritos y en verde (según [docs/development/testing-strategy.md](docs/development/testing-strategy.md)).
+- [ ] `lint` + `typecheck` sin errores.
+- [ ] Documentación actualizada si la implementación se desvió del diseño (y registro en docs/decisions.md).
+
+Las referencias RF-xx / RN-xx / RNF-xx / HU-xx apuntan a los documentos de `docs/product/`; D-xx / P-xx y RN-Dxx apuntan a [docs/decisions.md](docs/decisions.md) y [docs/product/business-rules.md](docs/product/business-rules.md); `source-brief §n` a [docs/product/source-brief.md](docs/product/source-brief.md). En las fases en modo hoja de ruta, el formato completo (objetivo/componentes/dependencias/criterio) se aplica al desglosarse.
+
+---
+
+## Fase 0 — Documentación y decisiones ✅
+
+- [x] T0.1 Análisis funcional, identificación de contradicciones y escenarios
+  - Criterio de aceptación: incongruencias y vacíos del análisis resueltos con el usuario y registrados como decisiones canónicas (D-05…D-10) y reglas derivadas (RN-D1…RN-D7). **Hecho 2026-12-08.**
+- [x] T0.2 Aprobación de la propuesta técnica y de documentación
+  - Criterio de aceptación: aprobación explícita del usuario del registro completo de decisiones (D-01…D-15 y sucesivas). **Hecho.**
+- [x] T0.3 Documentación completa del proyecto
+  - Componentes: README.md, docs/product/*, docs/architecture/*, docs/development/*, docs/decisions.md, TASKS.md.
+  - Criterio de aceptación: set generado con estados Confirmado/Propuesto/Pendiente y revisado.
+
+---
+
+## Fase 1 — Bootstrap técnico
+
+- [ ] T1.1 Crear proyecto Next.js + TypeScript + Tailwind con pnpm
+  - Objetivo: base de la aplicación corriendo.
+  - Componentes: `src/app/` (layout raíz, página placeholder), `tsconfig.json` estricto.
+  - Dependencias: ninguna.
+  - Criterio de aceptación: `pnpm dev` sirve la app sin errores; TS en `strict`. (RNF-08)
+- [ ] T1.2 Tooling de calidad: ESLint, Prettier, scripts de package
+  - Scripts: `dev`, `build`, `lint`, `typecheck`, `test`, `test:e2e`, `db:generate`, `db:migrate`, `db:studio`.
+  - Criterio de aceptación: `pnpm lint && pnpm typecheck` verdes en un repo limpio.
+- [ ] T1.3 Esquema Drizzle + conexión a Neon + migraciones
+  - Componentes: `src/db/` (cliente y configuración Drizzle; el schema de negocio se define en la fase correspondiente), `drizzle/` migraciones, `.env.example` con `DATABASE_URL`, `AUTH_SECRET`, `AUTH_URL` (variables de email se añaden en T2.4).
+  - Dependencias: T1.1.
+  - Criterio de aceptación: `pnpm db:generate && pnpm db:migrate` aplican contra Neon sin errores; smoke test de conexión en Vitest. (RNF-05, RNF-06)
+- [ ] T1.4 Instalar Auth.js sin flujos todavía
+  - Componentes: `src/lib/auth.ts` con adapter Drizzle y provider Credentials stub.
+  - Dependencias: T1.3.
+  - Criterio de aceptación: proyecto compila con Auth.js configurado; no hay páginas de login aún.
+- [ ] T1.5 CI con GitHub Actions
+  - Objetivo: `lint`, `typecheck`, `test` en cada push/PR.
+  - Criterio de aceptación: pipeline verde en rama principal.
+- [ ] T1.6 Deploy "hello" en Vercel con Neon de producción
+  - Criterio de aceptación: preview deploy accesible; app lee `DATABASE_URL` de entorno.
+
+## Fase 2 — Autenticación y aislamiento
+
+- [ ] T2.1 Tabla `user` + registro con validación Zod
+  - Componentes: `src/db/schema` (user), server action `register`, página `/register`.
+  - Criterio de aceptación: email único, password hasheada con argon2id (RNF-01, D-16), errores de formulario claros. (RF-01)
+- [ ] T2.2 Login + sesiones en BD + logout
+  - Dependencias: T2.1.
+  - Criterio de aceptación: sesión sobrevive reload; logout la invalida en servidor. (RF-02, RF-03)
+- [ ] T2.3 Middleware de rutas protegidas
+  - Criterio de aceptación: sin sesión → redirect a `/login`; con sesión → no puede volver a páginas de auth. (RF-06)
+- [ ] T2.4 Recuperación de contraseña por email
+  - Componentes: tokens reset con expiración en BD, interfaz de envío de email (resuelve P-01), pantalla "solicitar reset" y "definir nueva".
+  - Dependencias: T2.2.
+  - Criterio de aceptación: flujo completo e2e con casilla de test; token expirado rechazado. (RF-04)
+- [ ] T2.5 Rate limiting en login/registro/reset
+  - Criterio de aceptación: defaults 5 intentos / ventana 15 min (configurables; calibrar en P-04); bloqueo temporal con mensaje claro. (RNF-03)
+- [ ] T2.6 Suite de aislamiento y e2e de auth
+  - Objetivo: Playwright cubre registro→login→logout→ruta protegida, reset y acceso cruzado U2→recursos de U1 (RF-05, en lo existente); Vitest cubre esquemas.
+  - Criterio de aceptación: escenarios de testing-strategy.md Fase 2 en verde.
+
+---
+
+## Fase 3 — Actividades (hoja de ruta; se desglosa al iniciar)
+
+- [ ] T3.1 Esquema `category` (seed) + `activity` con estado y FKs. (RF-07, RF-11, RF-12)
+- [ ] T3.2 CRUD de actividades con validación y confirmación de borrado en cascada. (RF-08..RF-10)
+- [ ] T3.3 Transiciones de estado + listado filtrado por usuario. (RF-11, RN-14)
+- [ ] T3.4 Tests: unitarios de validación/transiciones, integración de propiedad (U1↛U2, RF-05), e2e CRUD.
+
+## Fase 4 — Dashboard (hoja de ruta)
+
+- [ ] T4.1 Consulta derivada de orden (COALESCE última sesión / creación) + índices; diseñada para funcionar sin tabla `session` (existe desde Fase 5, D-18). (RF-13..16, RNF-12)
+- [ ] T4.2 Tarjetas con campos de RF-14 e indicador por umbrales D-13. (RF-14, RF-15, RF-17)
+- [ ] T4.3 Tests: unitarias del orden/derivaciones, e2e con actividades sin sesiones y estados mixtos (D-18), responsive.
+
+## Fase 5 — Temporizador y sesiones (hoja de ruta; fase crítica)
+
+- [ ] T5.1 Esquema `session`/`focus_interval` con índice único parcial de sesión abierta. (RF-24, RN-11)
+- [ ] T5.2 `SessionService`: start/pause/resume/break/finish/reconcile/resolve con tests de reloj. (RF-19..23, RF-27, RN-D1/D5)
+- [ ] T5.3 Componente temporizador (Pomodoro + personalizado) con snapshot local y reconciliación al montar. (RF-18, RF-20, RNF-15)
+- [ ] T5.4 Endpoint de eventos idempotente (uuid) + guardado con comentario. (RF-25, RF-27)
+- [ ] T5.5 Reglas de acceso por estado de actividad (paused ofrece reactivar). (RF-26)
+- [ ] T5.6 Tests: 100 % ramas `lib/session`; e2e cierre de pestaña, doble submit, sesión única, Pomodoro completo → 1 `Session` con N intervalos (RF-28) y dashboard con sesiones de varias antigüedades (D-18).
+
+## Fase 6 — Detalle, historial y derivados (hoja de ruta)
+
+- [ ] T6.1 Página de detalle con métricas derivadas e historial cronológico. (RF-29, RF-30)
+- [ ] T6.2 Edición de comentario y eliminación de sesión con recálculo automático. (RF-31, RF-32, D-14)
+- [ ] T6.3 Tests: derivados tras editar/borrar sesión; e2e "retomar con contexto".
+
+## Fase 7 — Endurecimiento y despliegue (hoja de ruta)
+
+- [ ] T7.1 Suite e2e completa (desktop + viewport móvil), revisión de seguridad (RNF-01..04) y verificación de rendimiento del dashboard (RNF-13).
+- [ ] T7.2 Pulido UX y a11y básico (RNF-07, RNF-14).
+- [ ] T7.3 Deploy final + smoke en producción + docs de uso (P-02).
+
+---
+
+## Backlog post-MVP (referencia)
+
+Ver lista en [docs/product/mvp-scope.md](docs/product/mvp-scope.md) y fases post-MVP en [docs/development/implementation-plan.md](docs/development/implementation-plan.md).
