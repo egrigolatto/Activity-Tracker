@@ -60,7 +60,7 @@ Nota: Auth.js se instalará desde el paquete `next-auth` (v5); confirmar canal/v
 | --- | --- |
 | `DATABASE_URL` | Conexión a Neon/PostgreSQL |
 | `AUTH_SECRET` | Firma de cookies de Auth.js |
-| `AUTH_URL` | URL base de la app (local/preview/prod) |
+| `AUTH_URL` | Opcional: Auth.js v5 deduce el host de la request (en Vercel es automático). Usar solo con proxy propio o base path custom |
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | OAuth de Google (T2.7, D-24) — los crea el usuario en Google Cloud Console |
 | `EMAIL_API_KEY` / credenciales SMTP | Envío de recuperación de contraseña (P-01) |
 
