@@ -29,12 +29,12 @@ Convención de referencias: `source-brief §n` refiere al brief original archiva
 - **Alternativas**: Supabase (solo usaríamos su Postgres; su auth/RLS se solapan con lo propio); SQLite (no publicable); Prisma (runtime y tooling más pesados).
 - **Consecuencias**: Drizzle aísla al proveedor; cambiar a Supabase/propio es migración de config.
 
-### D-04 — Autenticación con Auth.js Credentials y sesiones en BD
-- **Fecha**: 2026-12-08 · **Estado**: Confirmado
+### D-04 — Autenticación con Auth.js Credentials
+- **Fecha**: 2026-12-08 · **Estado**: Parcialmente superado por D-22 (el fragmento "sesiones en BD" no es viable con Credentials)
 - **Contexto**: multiusuario desde el diseño; requisito de aislamiento (RN-15).
-- **Decisión**: NextAuth v5 con adapter Drizzle, estrategias de sesión en base de datos.
-- **Alternativas**: JWT propio (más superficie de error); proveedores gestionados (coste externo, menos mérito de portfolio).
-- **Consecuencias**: tablas de sesión en esquema inicial; logout revocable realmente.
+- **Decisión**: NextAuth v5 con provider Credentials. La estrategia de sesión quedó definida en D-22.
+- **Alternativas**: JWT propio (más superficie de error); proveedores gestionados (coste externo, menos mérito de portfolio); Neon Auth/Better Auth (evaluada al detectar el conflicto; descartada por reabrir D-09 y la stack base).
+- **Consecuencias**: una sola librería de auth, estándar del ecosistema; la revocación server-side se implementa vía `sessionVersion` (D-22).
 
 ### D-05 — Servidor autoritativo + reconciliación para el temporizador
 - **Fecha**: 2026-12-08 · **Estado**: Confirmado (decisión del usuario en análisis, Q1)
@@ -141,6 +141,48 @@ Convención de referencias: `source-brief §n` refiere al brief original archiva
 - **Alternativas**: reescribir todas las citas hacia secciones de product-overview (se pierde el documento de origen); mantener un analysis-log aparte (cuarto espacio de IDs por mantener).
 - **Consecuencias**: trazabilidad de requisito → decisión → tarea verificable por un tercero; valor de portfolio del enfoque spec-driven.
 
+### D-20 — Adoptar los defaults del template Next 16.5.1 (Cache Components + Partial Prefetching)
+- **Fecha**: 2026-12-08 · **Estado**: Confirmado (con opción de revisión en Fase 2)
+- **Contexto**: el scaffold oficial de Next 16.5.1 viene con `cacheComponents: true` y `partialPrefetching: true` habilitados por defecto.
+- **Decisión**: mantener los defaults; la UI de auth/dashboard se construirá respetando el modelo (contenido dinámico dentro de `<Suspense>`/`connection()`), apoyándonos en la skill `next-cache-components-adoption`.
+- **Alternativas**: desactivar `cacheComponents` (comportamiento clásico; menos fricción inicial pero contradice la convención vigente del framework y su valor de portfolio).
+- **Consecuencias**: riesgo conocido de fricción con Auth.js en rutas dinámicas; si Fase 2 lo comprueba costoso, se reabre esta decisión (marcar D-20 como Superado por su reemplazo).
+
+### D-21 — Skills de agente versionadas en el repositorio
+- **Fecha**: 2026-12-08 · **Estado**: Confirmado
+- **Contexto**: `npx autoskills` instaló 10 skills detectadas para el stack; el usuario aprobó solo 6 (descartadas: seo, typescript-advanced-types, nodejs-backend-patterns, nodejs-best-practices).
+- **Decisión**: conservar `.agents/skills/` (6) + `skills-lock.json` commiteados, con el lockfile depurado para reflejar exactamente lo instalado.
+- **Alternativas**: no versionar skills (setup no reproducible); instalar las 10 (ruido y skills no aplicables al dominio).
+- **Consecuencias**: guías de cache-components, React, Tailwind, a11y y diseño disponibles para todo agente que trabaje el repo; ~704 KB.
+
+### D-22 — Sesión de autenticación: JWE (estrategia jwt) + `sessionVersion` en el usuario
+- **Fecha**: 2026-12-09 · **Estado**: Confirmado (aprueba el usuario al detectar el conflicto con la doc oficial)
+- **Contexto**: la referencia de Auth.js establece que el provider Credentials **solo funciona con sesiones JWT**; la parte "sesiones en BD" de D-04 era inviable tal como se aprobó.
+- **Decisión**: `session.strategy = "jwt"` (cookie JWE cifrada por Auth.js); sin adapter de sesiones. La tabla `users` es propia (T2.1) con columna `sessionVersion` (int, default 0); el callback de sesión compara la versión del token con la de BD → cambio de contraseña o cierre forzado incrementa la versión y **revoca todas las sesiones** en el siguiente request. `@auth/drizzle-adapter` se desinstala (quedaría especulativo).
+- **Alternativas**: cookies de sesión propias en BD (revocación total pero más código y consultas; descartada en la misma pregunta); Neon Auth/Better Auth (cambiar la decisión base de stack; descartada).
+- **Consecuencias**: RF-03 se cumple con logout de cookie + revocación diferida por versión; sin tablas `session`/`account`/`verification_token` de Auth.js en el esquema (menos tablas, modelo de dominio más limpio); OAuth futuro reintroduciría adapter si hace falta (reversible). **Actualización 2026-12-09**: Google OAuth aprobado (D-24) → el adapter vuelve en T2.7 por necesidad real, no especulativa.
+
+### D-24 — Google como segundo proveedor de autenticación
+- **Fecha**: 2026-12-09 · **Estado**: Confirmado (pedido del usuario + elección de política de link)
+- **Contexto**: además de email/contraseña, el usuario quiere iniciar sesión con su cuenta de Google (menos fricción diaria; el reset de contraseña de Google no depende de P-01).
+- **Decisión**: provider Google de Auth.js con `@auth/drizzle-adapter` (reintroducido) sobre las tablas propias `users`/`accounts`/`verification_tokens`; estrategia de sesión `jwt` + `sessionVersion` sin cambios (D-22). Link automático de cuentas: `allowDangerousEmailAccountLinking: true` condicionado a que Google entregue `email_verified: true` (supuesto documentado de esa flag). `users.password_hash` pasa a **nullable** (cuenta Google pura). El reset por email (RF-04) aplica solo a cuentas con `password_hash`.
+- **Alternativas**: mantener sin adapter y hacer upsert manual en el callback `signIn` (reinventar lo que el adapter resuelve, con riesgo de bugs de linking); prohibir el link (dos cuentas para la misma persona, peor UX); Neon Auth/Better Auth (descartado en D-22 por reabrir stack y P-01).
+- **Consecuencias**: OAuth client en Google Cloud Console (credenciales `AUTH_GOOGLE_ID`/`AUTH_GOOGLE_SECRET` en `.env.local` y Vercel — lo crea el usuario); T2.1 ajusta el esquema; nueva T2.7 implementa el flujo con tests de link/duplicados; la superficie de seguridad crece (state/nonce los maneja Auth.js).
+
+### D-25 — Flujo branch-first de Neon: una rama `production` hasta datos reales
+- **Fecha**: 2026-12-09 · **Estado**: Propuesto
+- **Contexto**: el proyecto Neon tiene una sola rama (`production`) y la base está vacía; las ramas Neon dan aislamiento de datos por fase pero añaden gestión de endpoints.
+- **Decisión**: mantener `production` como BD de desarrollo hasta que existan datos personales reales (≈ Fin de Fase 4); desde Fase 5, crear ramas Neon por fase con `neon checkout <rama> --create`.
+- **Alternativas**: ramas desde el día 1 (coste sin beneficio con BD vacía); never branch (riesgo sobre datos reales en la fase del temporizador).
+- **Consecuencias**: `.neon` queda apuntando a `production`; cuando se active, la convención de nombres será `dev-faseN-<feature>` y `neon env pull --no-env-pull` queda prohibido para no pisar `.env.local` (usar `neon env pull --file .env.neon-branch`).
+
+### D-26 — Licencia MIT
+- **Fecha**: 2026-12-09 · **Estado**: Confirmado (cierra P-05)
+- **Contexto**: el repo es público desde el inicio y el proyecto tiene vocación de portfolio.
+- **Decisión**: MIT (archivo `LICENSE`, copyright 2026 Emanuel Grigolatto).
+- **Alternativas**: AGPL (protege mejoras del servicio, fricciona adopción y no hay modelo de negocio definido); Apache-2.0 (patentes explícitas, texto más largo — innecesario para el alcance); sin licencia (equivale a todos los derechos reservados, incompatible con portfolio).
+- **Consecuencias**: máxima interoperabilidad y señal estándar de open source en portfolio; si a futuro se ofrece como SaaS pago, re-licenciar desde MIT es viable (autor único).
+
 ## Cuestiones pendientes
 
 | ID | Tema | Qué falta para resolverlo |
@@ -149,7 +191,7 @@ Convención de referencias: `source-brief §n` refiere al brief original archiva
 | P-02 | Plan/dominio de Vercel y estrategia de envs de producción | Decisión en Fase 7. |
 | P-03 | Diseño visual del dashboard y onboarding de primera visita | Maquetación en Fases 4/6; puede ser manual. |
 | P-04 | Calibración de umbrales D-13 y tolerancia D-05 con uso real | Tras 2 semanas de uso personal. |
-| P-05 | Licencia del repositorio (portfolio público) | Decisión del usuario antes del repo público. |
+| P-05 | Licencia del repositorio (portfolio público) | **Cerrada 2026-12-09**: MIT (archivo `LICENSE` en la raíz; ver D-26). |
 | P-06 | Validación de los criterios de éxito 1–2 de product-overview.md (uso personal y tiempo de lectura del dashboard) | Uso real post-MVP. |
 | P-07 | ¿Añadir heartbeat para sincronización real entre pestañas/dispositivos? | Solo si post-MVP el uso multi-dispositivo lo exige (D-15). |
 | P-08 | Ubicación de preferencias de Pomodoro por usuario (M-01) | Diseño de detalle en Fase 5. |

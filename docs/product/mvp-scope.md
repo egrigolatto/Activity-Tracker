@@ -7,7 +7,7 @@
 
 | Área | Contenido |
 | --- | --- |
-| Autenticación | Registro email/contraseña, login, logout, recuperación de contraseña por email, aislamiento total de datos por usuario, rutas protegidas. |
+| Autenticación | Registro email/contraseña **y con Google** (D-24), login, logout, recuperación de contraseña por email (solo cuentas con contraseña), aislamiento total de datos por usuario, rutas protegidas. |
 | Actividades | CRUD completo. Campos: nombre, descripción opcional, categoría predefinida, estado (`active` / `paused` / `completed` / `archived`), fecha de creación. |
 | Categorías | Predefinidas vía tabla seed: `proyecto`, `curso`, `aprendizaje`, `lectura`, `personal`, `otro`. — **Confirmado (D-12)** |
 | Dashboard | Actividades activas ordenadas automáticamente por días sin actividad (desc). Cada tarjeta: nombre, categoría, fecha de creación, última actividad, días transcurridos, tiempo total invertido e indicador visual. Actividades sin sesiones identificadas y ordenadas por fecha de creación como base. — **Confirmado (RN-D2)** |

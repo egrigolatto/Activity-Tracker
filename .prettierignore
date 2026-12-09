@@ -1,0 +1,13 @@
+# Documentación: estilo controlado manualmente (español, sin reflow)
+docs/
+README.md
+TASKS.md
+AGENTS.md
+
+# Generados / lockfiles / terceros
+pnpm-lock.yaml
+.next/
+node_modules/
+drizzle/
+coverage/
+.agents/

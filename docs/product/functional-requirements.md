@@ -21,6 +21,7 @@
 | HU-09 | Como usuario, quiero el detalle e historial de cada actividad con sus sesiones y tiempos. | Media |
 | HU-10 | Como usuario, quiero eliminar actividades (con advertencia) o archivarlas para mantener el dashboard limpio. | Media |
 | HU-11 | Como usuario, quiero editar o eliminar el comentario de una sesión registrada para corregir errores. | Baja |
+| HU-12 | Como usuario, quiero iniciar sesión con mi cuenta de Google para no gestionar una contraseña. | Alta |
 
 ## Requisitos funcionales
 
@@ -30,10 +31,11 @@
 | --- | --- | --- | --- |
 | RF-01 | El sistema debe permitir registro con email y contraseña, con validación de formato y fortaleza mínima. | HU-01, source-brief §3.1 | Confirmado |
 | RF-02 | El sistema debe permitir inicio de sesión con email y contraseña. | HU-01 | Confirmado |
-| RF-03 | El sistema debe permitir cierre de sesión invalidando la sesión del servidor. | HU-01 | Confirmado |
-| RF-04 | El sistema debe permitir restablecer la contraseña mediante token enviado por email, con expiración. | HU-02, source-brief §3.1, D-09 | Confirmado |
+| RF-03 | El sistema debe permitir cierre de sesión: elimina la cookie JWE y el callback de sesión valida `sessionVersion` contra la base de datos (D-22). | HU-01 | Confirmado |
+| RF-04 | El sistema debe permitir restablecer la contraseña mediante token enviado por email, con expiración. Aplica solo a cuentas con contraseña; las cuentas Google gestionan su contraseña en el proveedor. | HU-02, source-brief §3.1, D-09, D-24 | Confirmado |
 | RF-05 | Todo acceso a recursos debe filtrarse por el usuario autenticado; ningún usuario debe leer o modificar datos ajenos. | source-brief §3.1/§4 (RN-15) | Confirmado |
 | RF-06 | Todas las rutas de la aplicación (excepto auth) deben estar protegidas y redirigir a login sin sesión. | source-brief §7 | Confirmado |
+| RF-33 | El sistema debe permitir registro e inicio de sesión con cuenta de Google (OAuth), creando usuario automáticamente al primer ingreso y vinculando la cuenta existente cuando el email coincide y Google reporta `email_verified` (D-24). | HU-12, D-24 | Confirmado |
 
 ### Gestión de actividades
 
@@ -103,6 +105,11 @@
 
 ### RF-05 — Aislamiento
 - Dado el usuario autenticado U1, cuando realiza cualquier request (páginas, server actions o API) referenciando un id de actividad o sesión de U2, entonces el sistema responde como si el recurso no existiera (404), sin filtrar su pertenencia.
+
+### RF-33 — Google (D-24)
+- Dado un email sin cuenta, cuando el usuario completa el OAuth de Google, entonces se crea `user` + `account` y queda autenticado con sesión JWE válida.
+- Dado un email ya registrado con contraseña, cuando inicia sesión con Google y el provider reporta `email_verified`, entonces accede a la misma cuenta (link automático) sin crear un duplicado.
+- Dada una cuenta creada solo por Google, cuando intenta usar "recuperar contraseña", entonces el sistema informa que su cuenta usa Google y no emite token.
 
 ## Fuera de alcance del MVP
 
