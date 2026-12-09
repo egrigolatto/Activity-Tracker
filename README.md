@@ -2,6 +2,8 @@
 
 Aplicación web para gestionar y hacer seguimiento de actividades personales (proyectos, cursos, aprendizaje), con el foco puesto en la **continuidad**: saber cuánto hace que no trabajas en cada cosa, retomar desde tu último punto y registrar sesiones de concentración con temporizador.
 
+🌐 **Demo**: https://activity-tracker-delta-sand.vercel.app (Fase 1 — bootstrap, sin funcionalidad aún)
+
 ## Objetivo
 
 Centralizar actividades que suelen quedar abandonadas entre alternancias de foco, visualizar la inactividad de forma dinámica y ayudar a retomar el contexto mediante notas por sesión. Uso personal inicial, con arquitectura preparada para múltiples usuarios y despliegue público. Detalle: [docs/product/product-overview.md](docs/product/product-overview.md).
@@ -81,7 +83,7 @@ Nota: Auth.js se instalará desde el paquete `next-auth` (v5); confirmar canal/v
 
 ## Roadmap
 
-Fase 0 (documentación) completada. Las fases 1–7 —bootstrap, autenticación, actividades, dashboard, temporizador/sesiones, detalle/historial y endurecimiento con deploy— se detallan en [docs/development/implementation-plan.md](docs/development/implementation-plan.md).
+Fases 0 (documentación) y 1 (bootstrap: Next 16 + Drizzle/Neon + Auth.js + CI + deploy) completadas. Las fases 2–7 —autenticación, actividades, dashboard, temporizador/sesiones, detalle/historial y endurecimiento con deploy— se detallan en [docs/development/implementation-plan.md](docs/development/implementation-plan.md).
 
 ## Licencia
 
