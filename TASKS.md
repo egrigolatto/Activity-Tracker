@@ -1,7 +1,7 @@
 # Plan de tareas — Activity Tracker
 
-> Última actualización: 2026-12-08
-> Estado general: En curso — Fase 1 (T1.1 ✅, siguiente: T1.2)
+> Última actualización: 2026-12-09
+> Estado general: **Fase 1 completada** ✅ — próxima: Fase 2 (T2.1, pendiente de aprobación)
 
 ## Definición de terminado (por tarea)
 
@@ -52,8 +52,9 @@ Las referencias RF-xx / RN-xx / RNF-xx / HU-xx apuntan a los documentos de `docs
   - Objetivo: `lint`, `typecheck`, `test` en cada push/PR.
   - Criterio de aceptación: pipeline verde en rama principal.
   - **Hecho 2026-12-09**: workflow `CI` (format:check + lint + typecheck + test + build) en push/PR a main/develop; run 48300745477 verde. Dos hallazgos de la primera corrida: (a) `tsc` a limpio necesita los tipos de rutas de Next → el script `typecheck` ahora corre `next typegen` primero (fix d6337c4); (b) actions actualizadas a checkout@v7/setup-node@v7/pnpm-action-setup@v6 (warning Node 20). Repo remoto: github.com/egrigolatto/Activity-Tracker (público, MIT).
-- [ ] T1.6 Deploy "hello" en Vercel con Neon de producción
+- [x] T1.6 Deploy "hello" en Vercel con Neon de producción
   - Criterio de aceptación: preview deploy accesible; app lee `DATABASE_URL` de entorno.
+  - **Hecho 2026-12-09**: producción pública en **https://activity-tracker-delta-sand.vercel.app** (200 anónimo, `x-vercel-cache: HIT`; `/api/auth/providers` responde con el dominio real → confirma AUTH_URL innecesario). Incidente documentado: el proyecto importado con `main` solo-docs quedó corrupto (deploys Ready que el edge no servía); se borró y recreó, se migraron envs y se linkeó GitHub (rama de producción `main`, SSO protection OFF). Ver D-27.
 
 ## Fase 2 — Autenticación y aislamiento
 

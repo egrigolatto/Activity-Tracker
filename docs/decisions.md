@@ -183,12 +183,19 @@ Convención de referencias: `source-brief §n` refiere al brief original archiva
 - **Alternativas**: AGPL (protege mejoras del servicio, fricciona adopción y no hay modelo de negocio definido); Apache-2.0 (patentes explícitas, texto más largo — innecesario para el alcance); sin licencia (equivale a todos los derechos reservados, incompatible con portfolio).
 - **Consecuencias**: máxima interoperabilidad y señal estándar de open source en portfolio; si a futuro se ofrece como SaaS pago, re-licenciar desde MIT es viable (autor único).
 
+### D-27 — Despliegue Vercel: proyecto recreado, integración git y rama de producción
+- **Fecha**: 2026-12-09 · **Estado**: Confirmado (con el OK del usuario al borrado/recreación)
+- **Contexto**: el proyecto Vercel original se importó cuando `main` solo tenía docs; quedó en estado inconsistente (deployments `Ready` con build válido que el edge devolvía 404 en todas las URLs, incluidos redeploys). Sumado: Vercel Authentication activa para producción.
+- **Decisión**: borrar y recrear el proyecto (mismo nombre), migrar `DATABASE_URL`/`AUTH_SECRET` por API sin exponer valores, desplegar vía CLI `--prod`, conectar la GitHub App desde el dashboard y fijar **`productionBranch = main`** con **SSO protection OFF** (producción pública; el acceso a datos lo dará Auth.js en Fase 2). Dominio: `activity-tracker-delta-sand.vercel.app`.
+- **Alternativas**: ticket a soporte (lento), dejar el proyecto roto y usar otro nombre (ensucia cuenta/portfolio), protección ON en producción (incompatible con demo pública).
+- **Consecuencias**: push a `main` → deploy de producción; push a `develop`/PR → preview; si la protección volviera a activarse sola (pasó una vez al linkear), reverificar `ssoProtection: null`. Cerrar Fase 2 debería incluir un smoke post-deploy automatizado (candidato a T7).
+
 ## Cuestiones pendientes
 
 | ID | Tema | Qué falta para resolverlo |
 | --- | --- | --- |
 | P-01 | Proveedor de email definitivo (Resend vs SMTP) | Prueba con cuenta real en Fase 2 (D-09). |
-| P-02 | Plan/dominio de Vercel y estrategia de envs de producción | Decisión en Fase 7. |
+| P-02 | Plan/dominio de Vercel y estrategia de envs de producción | **Cerrada 2026-12-09**: hobby plan, dominio `activity-tracker-delta-sand.vercel.app`, envs migradas por API (ver D-27). |
 | P-03 | Diseño visual del dashboard y onboarding de primera visita | Maquetación en Fases 4/6; puede ser manual. |
 | P-04 | Calibración de umbrales D-13 y tolerancia D-05 con uso real | Tras 2 semanas de uso personal. |
 | P-05 | Licencia del repositorio (portfolio público) | **Cerrada 2026-12-09**: MIT (archivo `LICENSE` en la raíz; ver D-26). |
