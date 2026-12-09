@@ -2,7 +2,7 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
-import { hashPassword } from "@/lib/password";
+import { hashPassword, verifyPassword } from "@/lib/password";
 import { registerSchema, type RegisterData } from "@/lib/validations/auth";
 
 export type RegisterResult =
@@ -71,4 +71,60 @@ export async function findUserByEmail(email: string) {
     .where(eq(users.email, email.trim().toLowerCase()))
     .limit(1);
   return user ?? null;
+}
+
+// Hash argon2id válido pero huérfano (no corresponde a ninguna cuenta): se
+// verifica cuando el email no existe para igualar el coste temporal entre
+// "usuario no encontrado" y "password incorrecta" y cerrar el timing-channel
+// de enumeración. Nunca devuelve true.
+const TIMING_SAFE_DUMMY_HASH =
+  "$argon2id$v=19$m=19456,t=2,p=1$Pu7omU/AxSIEHC2mDyoZPw$/F+nunXqVvk+wMPHc43d2PJkCi/b0XoF3UpDZwUe7p0";
+
+/**
+ * Verificación de credenciales (login con password). Devuelve el usuario o
+ * null. Nunca lanza por credenciales inválidas: eso es un no-match, no error.
+ * Sí propaga errores de BD (caída ≠ credenciales malas).
+ * Coste temporal igualado entre email inexistente y password erróneo (ver
+ * TIMING_SAFE_DUMMY_HASH) para evitar enumeración por timing. Rate limiting: T2.5.
+ */
+export async function verifyCredentials(
+  email: string,
+  password: string,
+): Promise<{
+  id: string;
+  email: string;
+  name: string | null;
+  sessionVersion: number;
+} | null> {
+  const user = await findUserByEmail(email);
+  if (!user) {
+    // gasto equivalente de verificación para no revelar existencia del email
+    await verifyPassword(TIMING_SAFE_DUMMY_HASH, password);
+    return null;
+  }
+  // cuenta Google sin password → nunca match por credenciales
+  const ok = await verifyPassword(user.passwordHash, password);
+  if (!ok) return null;
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    sessionVersion: user.sessionVersion,
+  };
+}
+
+/**
+ * Revocación (D-22): una sesión JWE es válida solo si su `sessionVersion`
+ * coincide con la actual del usuario en BD. Cambiar la contraseña o cerrar
+ * sesión forzada incrementa `users.session_version` e invalida tokens viejos.
+ * Pura y testeable por separado del I/O.
+ */
+export function isSessionVersionValid(
+  user: { sessionVersion: number },
+  tokenSessionVersion: number | undefined,
+): boolean {
+  return (
+    typeof tokenSessionVersion === "number" &&
+    tokenSessionVersion === user.sessionVersion
+  );
 }

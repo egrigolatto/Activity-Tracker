@@ -65,6 +65,7 @@ Las referencias RF-xx / RN-xx / RNF-xx / HU-xx apuntan a los documentos de `docs
 - [ ] T2.2 Login + sesión JWE + logout con `sessionVersion`
   - Dependencias: T2.1.
   - Criterio de aceptación: sesión sobrevive reload (cookie JWE); logout elimina la cookie; el callback valida `sessionVersion` contra BD y un cambio de contraseña invalida sesiones previas. (RF-02, RF-03, D-22)
+  - Progreso 2026-12-09: **T2.2a ✓** — `authorize()` real vía `verifyCredentials` (dummy-hash iguala timing email-inexistente vs password-erróneo), callbacks jwt/session con `id`+`sessionVersion`, DAL `authz.getCurrentUser/requireUser` (revalida versión contra BD → revocación D-22), tipos aumentados (cast acotado por @auth/core anidado en pnpm). Smoke HTTP real: credenciales válidas → cookie `authjs.session-token` JWE; inválidas → ninguna cookie (usuario de prueba eliminado después). Tests: 5 unit sesión/validación + 3 integración credentials. **T2.2b pendiente**: página `/login` + action + logout.
 - [ ] T2.3 Middleware de rutas protegidas
   - Criterio de aceptación: sin sesión → redirect a `/login`; con sesión → no puede volver a páginas de auth. (RF-06)
 - [ ] T2.4 Recuperación de contraseña por email
