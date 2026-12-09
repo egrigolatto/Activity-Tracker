@@ -6,6 +6,11 @@ export default defineConfig({
     // Equivalente del alias "@/*" de tsconfig para los imports en tests.
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
+      // server-only: no-op en tests (Vite resuelve su condición browser y el
+      // módulo real lanza). En el build de Next la guarda sigue activa.
+      "server-only": fileURLToPath(
+        new URL("./tests/stubs/server-only.ts", import.meta.url),
+      ),
     },
   },
   test: {

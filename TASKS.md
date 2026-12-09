@@ -58,9 +58,10 @@ Las referencias RF-xx / RN-xx / RNF-xx / HU-xx apuntan a los documentos de `docs
 
 ## Fase 2 — Autenticación y aislamiento
 
-- [ ] T2.1 Tabla `user` + registro con validación Zod
+- [x] T2.1 Tabla `user` + registro con validación Zod
   - Componentes: `src/db/schema` (user con columnas compatibles con Auth.js adapter: email UK, password_hash nullable, email_verified, name/image, session_version default 0; D-22/D-24), server action `register`, página `/register`.
   - Criterio de aceptación: email único, password hasheada con argon2id (RNF-01, D-16), errores de formulario claros. (RF-01)
+  - **Hecho 2026-12-09**: (a) tabla + primera migración aplicada a Neon con tests de constraint; (b) `src/lib/password.ts` argon2id OWASP (`@node-rs/argon2`, valor numérico del enum + test de prefijo); (c) `registerUser` en `src/server/user-service.ts` (unicidad por índice de BD, sin TOCTOU; errores por campo en español con Zod 4), server action `useActionState` + página `/register` (estática, cacheComponents OK). Stubs/aliases: `server-only` no-op en Vitest. Tests: 6 archivos/15 verdes (3 de integración live contra Neon con limpieza). Pendiente e2e Playwright en T2.6.
 - [ ] T2.2 Login + sesión JWE + logout con `sessionVersion`
   - Dependencias: T2.1.
   - Criterio de aceptación: sesión sobrevive reload (cookie JWE); logout elimina la cookie; el callback valida `sessionVersion` contra BD y un cambio de contraseña invalida sesiones previas. (RF-02, RF-03, D-22)
