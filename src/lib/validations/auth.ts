@@ -26,5 +26,16 @@ export const registerSchema = z.object({
     .regex(/[0-9]/, "La contraseña debe incluir al menos un número."),
 });
 
+export const loginSchema = z.object({
+  // Sin política de fortaleza aquí: solo campos no vacíos (la política vive
+  // en registerSchema; cuentas antiguas/Google no deben revalidar formato).
+  email: z
+    .string()
+    .trim()
+    .min(1, "Ingresá tu email.")
+    .email("Ingresá un email válido."),
+  password: z.string().min(1, "Ingresá tu contraseña."),
+});
+
 export type RegisterInput = z.input<typeof registerSchema>;
 export type RegisterData = z.output<typeof registerSchema>;

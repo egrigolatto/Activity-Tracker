@@ -35,3 +35,5 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 **Flujo de trabajo**: ramas `main` (estable) + `develop` (integración); trabajar sobre `develop`; un commit por tarea de `TASKS.md` con mensaje conventional en inglés, **previa aprobación del usuario**. No implementar tareas no aprobadas.
 
 **Lectura previa antes de escribir código de una zona**: `docs/architecture/domain-model.md` (entidades y estados de sesión), `docs/product/functional-requirements.md` (RF-xx de la tarea) y `docs/development/testing-strategy.md` (quién prueba qué). Skills de referencia en `.agents/skills/`.
+
+**Plantilla de página privada (cacheComponents — D-28)**: `page.tsx` = shell estático + `<Suspense>` que envuelve un Server Component hijo donde se llama `getCurrentUser()`/`requireUser()` y el `redirect()`. NUNCA leer la sesión (`auth()`) a nivel de página sin límite `<Suspense>` (con `cacheComponents` eso no protege y el build avisa "unstable value while prerendering"). Ver `src/app/(protected)/account/` como referencia.

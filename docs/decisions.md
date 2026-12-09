@@ -190,6 +190,13 @@ Convención de referencias: `source-brief §n` refiere al brief original archiva
 - **Alternativas**: ticket a soporte (lento), dejar el proyecto roto y usar otro nombre (ensucia cuenta/portfolio), protección ON en producción (incompatible con demo pública).
 - **Consecuencias**: push a `main` → deploy de producción; push a `develop`/PR → preview. La política de protección es decisión del usuario (no tocar `ssoProtection` desde el agente sin pedido explícito); si el demo público empieza a pedir login Vercel, el ajuste está en Settings → Deployment Protection → Production. Cerrar Fase 2 debería incluir un smoke post-deploy automatizado (candidato a T7).
 
+### D-28 — Páginas protegidas: lectura de sesión siempre tras `<Suspense>` (cacheComponents)
+- **Fecha**: 2026-12-09 · **Estado**: Confirmado (hallazgo verificado en runtime)
+- **Contexto**: `/account` leía la sesión a nivel de página con `export const instant=false`. Con `cacheComponents`, `auth()` (cookies + `crypto.getRandomValues`) es una lectura request-time que NO puede prerenderizarse: Next emitía "unstable value while prerendering" y servía el shell estático, de modo que ni el `redirect()` ni los datos corrían → la página 200 **sin proteger** (falso negativo en el smoke).
+- **Decisión**: patrón canónico para toda página privada — page.tsx = shell estático + `<Suspense>`; un Server Component hijo (`account-content`) hace `getCurrentUser()`/`requireUser()` y `redirect()` dentro del límite. `/account` quedó como Partial Prerender (◐) y el smoke confirmó: anónimo = 0 filtración, revocación efectiva.
+- **Alternativas**: `instant=false` a nivel página (no basta: no envuelve el await), middleware-only (T2.3 complementa, no reemplaza la autorización fina RNF-02).
+- **Consecuencias**: plantilla obligatoria para dashboard (F4), detalle (F6) y temporizador (F5); documentado en AGENTS.md. El redirect dentro de un límite de streaming puede devolver 200+señal en GET directo (el navegador navega igual); la revalidación 3xx limpia la hace el middleware en T2.3.
+
 ## Cuestiones pendientes
 
 | ID | Tema | Qué falta para resolverlo |

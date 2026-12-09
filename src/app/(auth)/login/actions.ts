@@ -1,0 +1,47 @@
+"use server";
+
+import { AuthError } from "next-auth";
+import { signIn } from "@/lib/auth";
+import { loginSchema } from "@/lib/validations/auth";
+
+export type LoginState = {
+  status: "idle" | "error";
+  message?: string;
+};
+
+/**
+ * Login con Auth.js Credentials (RF-02). signIn() lanza:
+ * - NEXT_REDIRECT (digest) → éxito con redirectTo: se propaga al router.
+ * - AuthError/CredentialsSignin → credenciales inválidas (mensaje genérico:
+ *   no revelamos si el email existe).
+ */
+export async function loginAction(
+  _previous: LoginState,
+  formData: FormData,
+): Promise<LoginState> {
+  const parsed = loginSchema.safeParse({
+    email: String(formData.get("email") ?? ""),
+    password: String(formData.get("password") ?? ""),
+  });
+  if (!parsed.success) {
+    const first = parsed.error.issues[0];
+    return { status: "error", message: first?.message ?? "Revisá los datos." };
+  }
+
+  try {
+    await signIn("credentials", {
+      email: parsed.data.email,
+      password: parsed.data.password,
+      redirectTo: "/account",
+    });
+  } catch (error) {
+    // AuthError (p. ej. CredentialsSignin) = credenciales inválidas.
+    if (error instanceof AuthError) {
+      return { status: "error", message: "Email o contraseña incorrectos." };
+    }
+    // Cualquier otra cosa —incluido el NEXT_REDIRECT que signIn lanza al tener
+    // éxito— se re-lanza: el router procesa el redirect; lo inesperado → 500.
+    throw error;
+  }
+  return { status: "idle" };
+}
