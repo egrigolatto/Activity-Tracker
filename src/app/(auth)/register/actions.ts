@@ -13,6 +13,8 @@ export type RegisterState = {
   status: "idle" | "success" | "error";
   message?: string;
   fieldErrors: RegisterFieldErrors;
+  /** Preserva lo tipeado entre intentos (el form se re-renderiza vacío). */
+  email?: string;
 };
 
 /**
@@ -23,6 +25,7 @@ export async function registerAction(
   _previous: RegisterState,
   formData: FormData,
 ): Promise<RegisterState> {
+  const typedEmail = String(formData.get("email") ?? "");
   // RNF-03/D-29: antes de tocar zod/argon2/BD, límite por IP.
   const ip = clientIpFromForwardedFor((await headers()).get("x-forwarded-for"));
   const rl = await consumeRateLimit("register", ip);
@@ -31,17 +34,22 @@ export async function registerAction(
       status: "error",
       message: `Demasiados intentos. Probá de nuevo en ${Math.ceil(rl.retryAfterSec / 60)} min.`,
       fieldErrors: {},
+      email: typedEmail,
     };
   }
 
   const result = await registerUser({
     name: String(formData.get("name") ?? ""),
-    email: String(formData.get("email") ?? ""),
+    email: typedEmail,
     password: String(formData.get("password") ?? ""),
   });
 
   if (result.ok) {
     return { status: "success", fieldErrors: {} };
   }
-  return { status: "error", fieldErrors: result.fieldErrors ?? {} };
+  return {
+    status: "error",
+    fieldErrors: result.fieldErrors ?? {},
+    email: typedEmail,
+  };
 }

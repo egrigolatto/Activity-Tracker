@@ -15,6 +15,13 @@
       "when": 1796861054608,
       "tag": "0001_tranquil_silverclaw",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796863888052,
+      "tag": "0002_tranquil_sharon_ventura",
+      "breakpoints": true
     }
   ]
 }

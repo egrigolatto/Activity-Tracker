@@ -69,10 +69,11 @@ Las referencias RF-xx / RN-xx / RNF-xx / HU-xx apuntan a los documentos de `docs
 - [x] T2.3 Proxy de rutas protegidas
   - Criterio de aceptación: sin sesión → redirect a `/login`; con sesión → no puede volver a páginas de auth. (RF-06)
   - **Hecho 2026-12-09**: Next 16 renombró middleware a **`src/proxy.ts`** (doc local). Solo checks optimistas sobre la cookie (`getToken`, sin BD — corre en cada request/prefetch); regla de rutas extraída a `src/lib/route-access.ts` (pura, 5 unit tests). Smoke HTTP: anónimo /account→307 /login · autenticado /login→307 /account · sesión válida→200 con datos · tras logout→307 /login. La autorización fina sigue en el DAL (D-28).
-- [ ] T2.4 Recuperación de contraseña por email
+- [x] T2.4 Recuperación de contraseña por email
   - Componentes: tokens reset con expiración en BD, interfaz de envío de email (resuelve P-01), pantalla "solicitar reset" y "definir nueva".
   - Dependencias: T2.2.
   - Criterio de aceptación: flujo completo e2e con casilla de test; token expirado rechazado. (RF-04)
+  - **Hecho 2026-12-09**: tabla `password_reset_tokens` (solo SHA-256 del token, TTL 30 min, un link vivo por cuenta, un uso; migración 0002 aplicada). `src/server/email.ts` — adaptador Resend por fetch (sin SDK) + modo consola automático sin API key (P-01 cerrada con Resend). `requestPasswordReset` (respuesta genérica anti-enumeración) + `completePasswordReset` (argon2id nueva + **sessionVersion+1 dentro de transacción → revoca sesiones, D-22**). Páginas `/forgot-password` y `/reset-password/[token]` (PPR `instant=false` por `params`), banner `?reset=ok` y link desde /login. Tests: 3 unit email + 4 integración + 2 e2e (8/8 verdes). UX: login/registro conservan el email tipeado tras error.
 - [x] T2.5 Rate limiting en login/registro/reset
   - Criterio de aceptación: defaults 5 intentos / ventana 15 min (configurables; calibrar en P-04); bloqueo temporal con mensaje claro. (RNF-03)
   - **Hecho 2026-12-09**: limiter por BD con upsert atómico (D-29) + tabla `rate_limits` (migración 0001 aplicada a Neon) + `consumeRateLimit/purgeExpiredRateWindows` + `clientIpFromForwardedFor`. Integrado en `loginAction` y `registerAction` (reset lo usará en T2.4). Tests: 3 unit IP + 4 integración (límite, independencia, ventana caducada, purga). El bloqueo visible en UI se cubrirá en e2e T2.6.

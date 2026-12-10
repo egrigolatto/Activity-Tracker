@@ -208,7 +208,7 @@ Convención de referencias: `source-brief §n` refiere al brief original archiva
 
 | ID | Tema | Qué falta para resolverlo |
 | --- | --- | --- |
-| P-01 | Proveedor de email definitivo (Resend vs SMTP) | Prueba con cuenta real en Fase 2 (D-09). |
+| P-01 | Proveedor de email definitivo (Resend vs SMTP) | **Cerrada 2026-12-09**: Resend elegido por el usuario; adaptador fetch sin SDK en `src/server/email.ts`, modo consola sin API key. Falta que el usuario cree la cuenta/key (instrucciones en docs/development/service-setup.md). |
 | P-02 | Plan/dominio de Vercel y estrategia de envs de producción | **Cerrada 2026-12-09**: hobby plan, dominio `activity-tracker-delta-sand.vercel.app`, envs migradas por API (ver D-27). |
 | P-03 | Diseño visual del dashboard y onboarding de primera visita | Maquetación en Fases 4/6; puede ser manual. |
 | P-04 | Calibración de umbrales D-13 y tolerancia D-05 con uso real | Tras 2 semanas de uso personal. |

@@ -43,3 +43,23 @@ export async function closeE2eDb(): Promise<void> {
 }
 
 export const E2E_PASSWORD = "e2ePassSeguro1";
+
+/**
+ * Crea un token de reset válido directamente en BD (devuelve el crudo, como lo
+ * haría el email). Evita depender de Resend en el e2e; el envío y el servicio
+ * de reset ya tienen sus propios tests.
+ */
+export async function seedResetToken(email: string): Promise<string> {
+  const nodeCrypto = await import("node:crypto");
+  const raw = nodeCrypto.randomBytes(32).toString("base64url");
+  const hash = nodeCrypto.createHash("sha256").update(raw).digest("hex");
+  const user = await db().query("SELECT id FROM users WHERE email = $1", [
+    email,
+  ]);
+  if (user.rows.length === 0) throw new Error(`usuario ${email} inexistente`);
+  await db().query(
+    "INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES ($1, $2, now() + interval '30 minutes')",
+    [user.rows[0].id, hash],
+  );
+  return raw;
+}

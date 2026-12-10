@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { bumpSessionVersion, E2E_PASSWORD, resetRateLimits } from "./db";
+import {
+  bumpSessionVersion,
+  E2E_PASSWORD,
+  resetRateLimits,
+  seedResetToken,
+} from "./db";
 
 const emailFor = (tag: string) =>
   `e2e-${tag}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@example.test`;
@@ -104,5 +109,70 @@ test.describe("revocación por sessionVersion (D-22, RF-03)", () => {
     await page.goto("/account");
     await expect(page.getByText(email)).toHaveCount(0);
     await expect(page).toHaveURL(/\/login/, { timeout: 10_000 });
+  });
+});
+
+test.describe("recuperación de contraseña (RF-04, T2.4)", () => {
+  test("link válido: cambia la pass, muestra banner y revoca sesiones", async ({
+    page,
+  }) => {
+    const email = emailFor("reset");
+    const nueva = "nuevaPass123";
+
+    // alta previa por UI (también cubre registro again tras el cambio de pass)
+    await page.goto("/register");
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Contraseña").fill(E2E_PASSWORD);
+    await page.getByRole("button", { name: "Crear cuenta" }).click();
+    await expect(
+      page.getByText("Cuenta creada", { exact: false }),
+    ).toBeVisible();
+
+    // pantalla de forgot → mensaje genérico (no revela existencia). OJO: esto
+    // invalida tokens pendientes del usuario, así que el seed del link DEBE ir
+    // después (un solo link vivo por cuenta — comportamiento correcto del servicio).
+    await page.goto("/forgot-password");
+    await page.getByLabel("Email").fill(email);
+    await page.getByRole("button", { name: /Enviar link/ }).click();
+    await expect(page.getByText(/registrado, recibiste/)).toBeVisible();
+
+    // token "enviado" por el harness
+    const token = await seedResetToken(email);
+
+    // usar el link
+    await page.goto(`/reset-password/${token}`);
+    await page.getByLabel("Nueva contraseña").fill(nueva);
+    await page.getByRole("button", { name: "Guardar contraseña" }).click();
+
+    // → /login con banner de éxito
+    await expect(page).toHaveURL(/\/login\?reset=ok|\/login/, {
+      timeout: 10_000,
+    });
+    await expect(
+      page.getByText("Contraseña actualizada", { exact: false }),
+    ).toBeVisible();
+
+    // la pass vieja ya no autentica
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Contraseña").fill(E2E_PASSWORD);
+    await page.getByRole("button", { name: "Entrar" }).click();
+    await expect(page.getByText("incorrectos")).toBeVisible();
+
+    // la nueva sí (el form se vacía tras intento fallido — acción sobre
+    // página estática; se rellenan ambos campos)
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Contraseña").fill(nueva);
+    await page.getByRole("button", { name: "Entrar" }).click();
+    await expect(page).toHaveURL(/\/account/, { timeout: 10_000 });
+  });
+
+  test("token inválido no cambia nada", async ({ page }) => {
+    await page.goto("/reset-password/token-falso-xyz");
+    await page.getByLabel("Nueva contraseña").fill("cualquiera123");
+    await page.getByRole("button", { name: "Guardar contraseña" }).click();
+    await expect(
+      page.getByText("no es válido o venció", { exact: false }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/reset-password\//);
   });
 });

@@ -74,6 +74,7 @@ export function RegisterForm() {
           required
           autoComplete="email"
           maxLength={255}
+          defaultValue={state.email}
           aria-invalid={Boolean(fieldErrors.email)}
           className={inputClass}
         />
