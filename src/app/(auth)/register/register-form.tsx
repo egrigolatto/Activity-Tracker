@@ -36,7 +36,7 @@ function Field({
   );
 }
 
-export function RegisterForm() {
+export function RegisterForm({ googleEnabled }: { googleEnabled: boolean }) {
   const [state, formAction, pending] = useActionState(
     registerAction,
     INITIAL_STATE,
@@ -112,13 +112,16 @@ export function RegisterForm() {
           </p>
         )}
       </form>
-      <div className="flex items-center gap-3 py-1" aria-hidden>
-        <span className="h-px flex-1 bg-black/10 dark:bg-white/10" />
-        <span className="text-xs text-zinc-500">o</span>
-        <span className="h-px flex-1 bg-black/10 dark:bg-white/10" />
-      </div>
-
-      <GoogleButton label="Crear cuenta con Google" />
+      {googleEnabled && (
+        <>
+          <div className="flex items-center gap-3 py-1" aria-hidden>
+            <span className="h-px flex-1 bg-black/10 dark:bg-white/10" />
+            <span className="text-xs text-zinc-500">o</span>
+            <span className="h-px flex-1 bg-black/10 dark:bg-white/10" />
+          </div>
+          <GoogleButton label="Crear cuenta con Google" />
+        </>
+      )}
     </>
   );
 }

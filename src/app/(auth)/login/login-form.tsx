@@ -40,7 +40,7 @@ function AuthNotice() {
 const inputClass =
   "w-full rounded-md border border-black/15 bg-white px-3 py-2 text-sm text-black outline-none focus:border-black/40 dark:border-white/15 dark:bg-black dark:text-zinc-50 dark:focus:border-white/40";
 
-export function LoginForm() {
+export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
   const [state, formAction, pending] = useActionState(loginAction, INITIAL);
 
   return (
@@ -111,13 +111,17 @@ export function LoginForm() {
         </p>
       </form>
 
-      <div className="flex items-center gap-3 py-1" aria-hidden>
-        <span className="h-px flex-1 bg-black/10 dark:bg-white/10" />
-        <span className="text-xs text-zinc-500">o</span>
-        <span className="h-px flex-1 bg-black/10 dark:bg-white/10" />
-      </div>
+      {googleEnabled && (
+        <>
+          <div className="flex items-center gap-3 py-1" aria-hidden>
+            <span className="h-px flex-1 bg-black/10 dark:bg-white/10" />
+            <span className="text-xs text-zinc-500">o</span>
+            <span className="h-px flex-1 bg-black/10 dark:bg-white/10" />
+          </div>
 
-      <GoogleButton label="Continuar con Google" />
+          <GoogleButton label="Continuar con Google" />
+        </>
+      )}
     </>
   );
 }
