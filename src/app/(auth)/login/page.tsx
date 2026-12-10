@@ -13,7 +13,7 @@ export default function LoginPage() {
           Iniciar sesión
         </h1>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          El inicio con Google se habilita en T2.7.
+          Con email y contraseña o con tu cuenta de Google.
         </p>
       </header>
       <LoginForm />

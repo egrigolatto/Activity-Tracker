@@ -22,7 +22,9 @@ test.describe("registro + login + logout (RF-01/02/03)", () => {
     await page.getByLabel("Nombre").fill("E2E User");
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Contraseña").fill(E2E_PASSWORD);
-    await page.getByRole("button", { name: "Crear cuenta" }).click();
+    await page
+      .getByRole("button", { name: "Crear cuenta", exact: true })
+      .click();
     await expect(
       page.getByText("Cuenta creada", { exact: false }),
     ).toBeVisible();
@@ -49,7 +51,9 @@ test.describe("registro + login + logout (RF-01/02/03)", () => {
     await page.goto("/register");
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Contraseña").fill(E2E_PASSWORD);
-    await page.getByRole("button", { name: "Crear cuenta" }).click();
+    await page
+      .getByRole("button", { name: "Crear cuenta", exact: true })
+      .click();
     await expect(
       page.getByText("Cuenta creada", { exact: false }),
     ).toBeVisible();
@@ -57,7 +61,9 @@ test.describe("registro + login + logout (RF-01/02/03)", () => {
     await page.goto("/register");
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Contraseña").fill(E2E_PASSWORD);
-    await page.getByRole("button", { name: "Crear cuenta" }).click();
+    await page
+      .getByRole("button", { name: "Crear cuenta", exact: true })
+      .click();
     await expect(page.getByText("ya está registrado")).toBeVisible();
   });
 
@@ -85,7 +91,9 @@ test.describe("revocación por sessionVersion (D-22, RF-03)", () => {
     await page.goto("/register");
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Contraseña").fill(E2E_PASSWORD);
-    await page.getByRole("button", { name: "Crear cuenta" }).click();
+    await page
+      .getByRole("button", { name: "Crear cuenta", exact: true })
+      .click();
     await expect(
       page.getByText("Cuenta creada", { exact: false }),
     ).toBeVisible();
@@ -123,7 +131,9 @@ test.describe("recuperación de contraseña (RF-04, T2.4)", () => {
     await page.goto("/register");
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Contraseña").fill(E2E_PASSWORD);
-    await page.getByRole("button", { name: "Crear cuenta" }).click();
+    await page
+      .getByRole("button", { name: "Crear cuenta", exact: true })
+      .click();
     await expect(
       page.getByText("Cuenta creada", { exact: false }),
     ).toBeVisible();

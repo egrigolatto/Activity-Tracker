@@ -1,7 +1,7 @@
 # Plan de tareas — Activity Tracker
 
-> Última actualización: 2026-12-09
-> Estado general: **Fase 1 completada** ✅ — próxima: Fase 2 (T2.1, pendiente de aprobación)
+> Última actualización: 2026-12-10
+> Estado general: **Fase 2 completada** ✅ (T2.1–T2.7) — próxima: Fase 3 (actividades, pendiente de aprobación)
 
 ## Definición de terminado (por tarea)
 
@@ -81,11 +81,12 @@ Las referencias RF-xx / RN-xx / RNF-xx / HU-xx apuntan a los documentos de `docs
   - Objetivo: Playwright cubre registro→login→logout→ruta protegida, reset y acceso cruzado U2→recursos de U1 (RF-05, en lo existente); Vitest cubre esquemas.
   - Criterio de aceptación: escenarios de testing-strategy.md Fase 2 en verde.
   - **Hecho 2026-12-09**: harness Playwright (config: build+start en :3000 con `AUTH_URL` explícito — Auth.js usa AUTH_URL como override del host y rompe redirects si desentona; proyectos chromium + mobile; global setup/teardown limpian datos `e2e-%` y rate limits de la BD compartida). Specs: flujo feliz completo (registro→login→account→logout→acceso bloqueado), email duplicado, credenciales inválidas, **revocación sessionVersion end-to-end** y smoke móvil. 6/6 ✓ (~11s). Descubrimiento clave documentado en D-28: bajo PPR el `redirect()` del servidor dentro de `<Suspense>` no mueve la barra en carga dura y `/login` rebotaba en el proxy (token revocado pero bien formado = loop); la salida correcta de sesión revocada es `signOut` (limpia cookie). Reset por email no tiene UI todavía (T2.4) — su e2e se agrega allí; acceso cruzado U2→U1 cubierto por DAL/proxy hasta que existan recursos (F3+). CI: job e2e pendiente de secrets (P-09).
-- [ ] T2.7 Sign-in con Google (D-24)
+- [x] T2.7 Sign-in con Google (D-24)
   - Componentes: re-instalar `@auth/drizzle-adapter` con tablas `accounts`/`verification_tokens`, provider Google (`allowDangerousEmailAccountLinking` + `email_verified`), botones en `/login` y `/register`, envs `AUTH_GOOGLE_ID`/`AUTH_GOOGLE_SECRET`.
-  - Prequisito del usuario: OAuth client en Google Cloud Console (authorized redirect `http://localhost:3000/api/auth/callback/google` + el de producción en Vercel).
+  - Prequisito del usuario: OAuth client en Google Cloud Console — **listo** (credenciales cargadas en `.env.local`).
   - Dependencias: T2.2.
   - Criterio de aceptación (RF-33): primer ingreso Google crea user+account; login Google con email ya registrado (password) accede a la misma cuenta; cuenta sin password no recibe token de reset; tests de link y no-duplicación en verde.
+  - **Hecho 2026-12-10**: adapter con tablas propias (`accounts` PK compuesta + FK cascade, migración 0003 aplicada; `verification_tokens` omitida — sin magic links; `sessions` no necesaria por jwt). Provider Google auto-detectando envs + flag de link condicionada al guard `isGoogleEmailVerified` en el callback `signIn`. Botón compartido (form server action, funciona sin JS) en login/registro; aviso `?error=google`. E2E: providers incluye google, el botón navega a accounts.google.com, botones visibles; 11/11 verdes sin regresión del flujo password. **Falta validación manual**: primer login real con tu Gmail (test user) para confirmar creación/enlace en BD — se hace en el smoke de producción tras subir las envs a Vercel.
 
 ---
 

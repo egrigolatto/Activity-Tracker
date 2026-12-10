@@ -5,22 +5,36 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { loginAction, type LoginState } from "./actions";
+import { GoogleButton } from "../google-button";
 
 const INITIAL: LoginState = { status: "idle" };
 
-// Aviso post-reset: lectura client-side de ?reset=ok para no volver dinámica
+// Avisos post-flujo: lectura client-side de la query para no volver dinámica
 // la página (mantiene el prerender bajo cacheComponents).
-function ResetNotice() {
+function AuthNotice() {
   const params = useSearchParams();
-  if (params.get("reset") !== "ok") return null;
-  return (
-    <p
-      role="status"
-      className="rounded-md border border-green-600/30 bg-green-50 p-3 text-sm text-green-800 dark:bg-green-950/40 dark:text-green-200"
-    >
-      Contraseña actualizada. Las sesiones anteriores quedaron cerradas.
-    </p>
-  );
+  if (params.get("reset") === "ok") {
+    return (
+      <p
+        role="status"
+        className="rounded-md border border-green-600/30 bg-green-50 p-3 text-sm text-green-800 dark:bg-green-950/40 dark:text-green-200"
+      >
+        Contraseña actualizada. Las sesiones anteriores quedaron cerradas.
+      </p>
+    );
+  }
+  if (params.get("error") === "google") {
+    return (
+      <p
+        role="alert"
+        className="rounded-md border border-red-600/30 bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200"
+      >
+        No se pudo completar el ingreso con Google. Intentá de nuevo o usá tu
+        contraseña.
+      </p>
+    );
+  }
+  return null;
 }
 
 const inputClass =
@@ -32,7 +46,7 @@ export function LoginForm() {
   return (
     <>
       <Suspense>
-        <ResetNotice />
+        <AuthNotice />
       </Suspense>
       <form action={formAction} className="space-y-4">
         <div className="space-y-1">
@@ -96,6 +110,14 @@ export function LoginForm() {
           </Link>
         </p>
       </form>
+
+      <div className="flex items-center gap-3 py-1" aria-hidden>
+        <span className="h-px flex-1 bg-black/10 dark:bg-white/10" />
+        <span className="text-xs text-zinc-500">o</span>
+        <span className="h-px flex-1 bg-black/10 dark:bg-white/10" />
+      </div>
+
+      <GoogleButton label="Continuar con Google" />
     </>
   );
 }

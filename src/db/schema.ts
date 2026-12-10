@@ -2,6 +2,7 @@ import {
   index,
   integer,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -88,5 +89,38 @@ export const passwordResetTokens = pgTable(
   (t) => [
     uniqueIndex("password_reset_tokens_hash_key").on(t.tokenHash),
     index("password_reset_tokens_user_idx").on(t.userId),
+  ],
+);
+
+// accounts — enlaces de proveedores OAuth (D-24). Propiedades con los nombres
+// exactos que espera @auth/drizzle-adapter. Sin sessionsTable: la estrategia
+// de sesión es jwt (D-22), el adapter solo persiste usuarios y enlaces.
+export const accounts = pgTable(
+  "accounts",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    type: text("type").notNull(),
+    provider: text("provider").notNull(),
+    providerAccountId: text("provider_account_id").notNull(),
+    refresh_token: text("refresh_token"),
+    access_token: text("access_token"),
+    id_token: text("id_token"),
+    session_state: text("session_state"),
+    token_type: text("token_type"),
+    scope: text("scope"),
+    expires_at: integer("expires_at"),
+    expires_in: integer("expires_in"),
+    created_at: timestamp("created_at", {
+      mode: "date",
+      withTimezone: true,
+    }),
+  },
+  (t) => [
+    primaryKey({
+      name: "accounts_provider_provider_account_id_key",
+      columns: [t.provider, t.providerAccountId, t.userId],
+    }),
   ],
 );
