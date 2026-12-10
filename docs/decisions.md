@@ -193,9 +193,9 @@ Convención de referencias: `source-brief §n` refiere al brief original archiva
 ### D-28 — Páginas protegidas: lectura de sesión siempre tras `<Suspense>` (cacheComponents)
 - **Fecha**: 2026-12-09 · **Estado**: Confirmado (hallazgo verificado en runtime)
 - **Contexto**: `/account` leía la sesión a nivel de página con `export const instant=false`. Con `cacheComponents`, `auth()` (cookies + `crypto.getRandomValues`) es una lectura request-time que NO puede prerenderizarse: Next emitía "unstable value while prerendering" y servía el shell estático, de modo que ni el `redirect()` ni los datos corrían → la página 200 **sin proteger** (falso negativo en el smoke).
-- **Decisión**: patrón canónico para toda página privada — page.tsx = shell estático + `<Suspense>`; un Server Component hijo (`account-content`) hace `getCurrentUser()`/`requireUser()` y `redirect()` dentro del límite. `/account` quedó como Partial Prerender (◐) y el smoke confirmó: anónimo = 0 filtración, revocación efectiva.
-- **Alternativas**: `instant=false` a nivel página (no basta: no envuelve el await), middleware-only (T2.3 complementa, no reemplaza la autorización fina RNF-02).
-- **Consecuencias**: plantilla obligatoria para dashboard (F4), detalle (F6) y temporizador (F5); documentado en AGENTS.md. El redirect dentro de un límite de streaming puede devolver 200+señal en GET directo (el navegador navega igual); la revalidación 3xx limpia la hace el middleware en T2.3.
+- **Decisión**: patrón canónico para toda página privada — page.tsx = shell estático + `<Suspense>`; un Server Component hijo (`account-content`) hace `getCurrentUser()` y, sin sesión válida, renderiza `SessionExpiredRedirect` (cliente) que ejecuta `signOut`. `/account` quedó como Partial Prerender (◐) con e2e verde (6/6).
+- **Alternativas**: `instant=false` a nivel página (no basta: no envuelve el await), middleware-only (T2.3 complementa, no reemplaza la autorización fina RNF-02), `redirect()` del servidor dentro del límite (falla en carga dura: llega como instrucción de vuelo y no mueve la barra; y navegar a `/login` con token revocado pero bien formado rebotaba en el proxy → **loop**).
+- **Consecuencias**: plantilla obligatoria para dashboard (F4), detalle (F6) y temporizador (F5); documentado en AGENTS.md. Regla: `redirect()` del server solo en contextos bloqueantes (proxy, server actions); dentro de streams PPR se usa client-side `signOut`/`router`.
 
 ### D-29 — Rate limiting por BD con ventana fija (sin servicios externos)
 - **Fecha**: 2026-12-09 · **Estado**: Confirmado
@@ -216,6 +216,7 @@ Convención de referencias: `source-brief §n` refiere al brief original archiva
 | P-06 | Validación de los criterios de éxito 1–2 de product-overview.md (uso personal y tiempo de lectura del dashboard) | Uso real post-MVP. |
 | P-07 | ¿Añadir heartbeat para sincronización real entre pestañas/dispositivos? | Solo si post-MVP el uso multi-dispositivo lo exige (D-15). |
 | P-08 | Ubicación de preferencias de Pomodoro por usuario (M-01) | Diseño de detalle en Fase 5. |
+| P-09 | Job e2e de Playwright en CI | Agregar secrets `DATABASE_URL`/`AUTH_SECRET` al repo y habilitar el job en ci.yml; hoy el e2e corre local. |
 
 ## Desviaciones respecto al plan
 

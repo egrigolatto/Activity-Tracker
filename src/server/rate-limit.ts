@@ -1,7 +1,6 @@
 import "server-only";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { rateLimits } from "@/db/schema";
 
 // Rate limiting por BD (D-29): ventana fija, upsert atómico (sin TOCTOU entre
 // leer y escribir, seguro con instancias serverless concurrentes).

@@ -1,13 +1,14 @@
-import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/server/authz";
 import { logoutAction } from "./actions";
+import { SessionExpiredRedirect } from "./session-expired-redirect";
 
-// Server Component dinámico tras el límite <Suspense> de page.tsx. Lee la
-// sesión y revalida sessionVersion contra BD (D-22). Sin sesión válida →
-// /login. El redirect ocurre en la fase de streaming de la request.
+// Server Component dinámico tras el límite <Suspense> de page.tsx. Revalida
+// la sesión contra BD (D-22). Sin sesión válida NO se usa redirect() del
+// servidor (bajo PPR no mueve la URL en carga dura — D-28): se renderiza el
+// componente cliente que fuerza router.replace. Nunca se muestran datos.
 export async function AccountContent() {
   const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  if (!user) return <SessionExpiredRedirect />;
 
   return (
     <>
