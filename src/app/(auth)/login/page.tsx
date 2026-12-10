@@ -6,6 +6,10 @@ export const metadata: Metadata = {
 };
 
 export default function LoginPage() {
+  // Con envs de Google ausentes el botón se oculta (evita un flujo muerto).
+  const googleEnabled = Boolean(
+    process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET,
+  );
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-6 p-6">
       <header className="space-y-1">
@@ -13,10 +17,12 @@ export default function LoginPage() {
           Iniciar sesión
         </h1>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Con email y contraseña o con tu cuenta de Google.
+          {googleEnabled
+            ? "Con email y contraseña o con tu cuenta de Google."
+            : "Con tu email y contraseña."}
         </p>
       </header>
-      <LoginForm />
+      <LoginForm googleEnabled={googleEnabled} />
     </main>
   );
 }
