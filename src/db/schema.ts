@@ -46,3 +46,17 @@ export const users = pgTable(
 
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
+
+// rate_limits — ventana fija por (acción, identificador). Suficiente para la
+// escala del MVP sin servicios externos; sobrevive a instancias serverless.
+// Identificador = IP (login/registro) o email (reset) — ver D-29.
+export const rateLimits = pgTable("rate_limits", {
+  key: text("key").primaryKey(), // `${action}:${identifier}`
+  count: integer("count").notNull().default(1),
+  windowStartedAt: timestamp("window_started_at", {
+    mode: "date",
+    withTimezone: true,
+  })
+    .notNull()
+    .defaultNow(),
+});

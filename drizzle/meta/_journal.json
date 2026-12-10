@@ -8,6 +8,13 @@
       "when": 1796853877131,
       "tag": "0000_mighty_cassandra_nova",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796861054608,
+      "tag": "0001_tranquil_silverclaw",
+      "breakpoints": true
     }
   ]
 }

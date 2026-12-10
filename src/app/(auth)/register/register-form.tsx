@@ -98,6 +98,12 @@ export function RegisterForm() {
       >
         {pending ? "Creando cuenta…" : "Crear cuenta"}
       </button>
+
+      {state.status === "error" && state.message && (
+        <p role="alert" className="text-center text-sm text-red-600">
+          {state.message}
+        </p>
+      )}
     </form>
   );
 }

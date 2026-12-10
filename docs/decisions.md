@@ -197,6 +197,13 @@ Convención de referencias: `source-brief §n` refiere al brief original archiva
 - **Alternativas**: `instant=false` a nivel página (no basta: no envuelve el await), middleware-only (T2.3 complementa, no reemplaza la autorización fina RNF-02).
 - **Consecuencias**: plantilla obligatoria para dashboard (F4), detalle (F6) y temporizador (F5); documentado en AGENTS.md. El redirect dentro de un límite de streaming puede devolver 200+señal en GET directo (el navegador navega igual); la revalidación 3xx limpia la hace el middleware en T2.3.
 
+### D-29 — Rate limiting por BD con ventana fija (sin servicios externos)
+- **Fecha**: 2026-12-09 · **Estado**: Confirmado
+- **Contexto**: RNF-03 exige limitar fuerza bruta en login/registro/reset. En serverless (Vercel) los contadores en memoria no funcionan entre instancias; Upstash/Redis sería un servicio extra fuera del MVP.
+- **Decisión**: tabla `rate_limits` (clave `action:identifier`, contador, inicio de ventana) con upsert atómico único por request; ventana fija. Defaults: login/registro 5/15min, reset 3/30min (calibrables, P-04). Identificador: IP (`x-forwarded-for` primer hop) para login/registro; email para reset. Purga oportunista (~5% de requests) de ventanas vencidas.
+- **Alternativas**: Vercel WAF (config de dashboard, opaca, no portable fuera de Vercel — se puede sumar después como capa extra); Upstash QStash/Redis (dependencia externa que el brief pide evitar); memoria (roto en serverless).
+- **Consecuencias**: 1 escritura/atribución por intento en acciones sensibles — costo irrelevante a escala MVP; la lógica vive en `src/server/rate-limit.ts` testeada contra Neon real. Si el tráfico crece, migrar a WAF/Redis sin tocar callers (misma firma).
+
 ## Cuestiones pendientes
 
 | ID | Tema | Qué falta para resolverlo |

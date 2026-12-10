@@ -73,8 +73,9 @@ Las referencias RF-xx / RN-xx / RNF-xx / HU-xx apuntan a los documentos de `docs
   - Componentes: tokens reset con expiración en BD, interfaz de envío de email (resuelve P-01), pantalla "solicitar reset" y "definir nueva".
   - Dependencias: T2.2.
   - Criterio de aceptación: flujo completo e2e con casilla de test; token expirado rechazado. (RF-04)
-- [ ] T2.5 Rate limiting en login/registro/reset
+- [x] T2.5 Rate limiting en login/registro/reset
   - Criterio de aceptación: defaults 5 intentos / ventana 15 min (configurables; calibrar en P-04); bloqueo temporal con mensaje claro. (RNF-03)
+  - **Hecho 2026-12-09**: limiter por BD con upsert atómico (D-29) + tabla `rate_limits` (migración 0001 aplicada a Neon) + `consumeRateLimit/purgeExpiredRateWindows` + `clientIpFromForwardedFor`. Integrado en `loginAction` y `registerAction` (reset lo usará en T2.4). Tests: 3 unit IP + 4 integración (límite, independencia, ventana caducada, purga). El bloqueo visible en UI se cubrirá en e2e T2.6.
 - [ ] T2.6 Suite de aislamiento y e2e de auth
   - Objetivo: Playwright cubre registro→login→logout→ruta protegida, reset y acceso cruzado U2→recursos de U1 (RF-05, en lo existente); Vitest cubre esquemas.
   - Criterio de aceptación: escenarios de testing-strategy.md Fase 2 en verde.

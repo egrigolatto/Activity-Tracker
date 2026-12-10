@@ -1,8 +1,11 @@
 "use server";
 
+import { headers } from "next/headers";
 import { AuthError } from "next-auth";
 import { signIn } from "@/lib/auth";
 import { loginSchema } from "@/lib/validations/auth";
+import { consumeRateLimit } from "@/server/rate-limit";
+import { clientIpFromForwardedFor } from "@/lib/ip";
 
 export type LoginState = {
   status: "idle" | "error";
@@ -19,6 +22,17 @@ export async function loginAction(
   _previous: LoginState,
   formData: FormData,
 ): Promise<LoginState> {
+  // RNF-03/D-29: límite por IP antes de cualquier trabajo (argon2 es caro y
+  // es justo negarlo temprano bajo bombardeo).
+  const ip = clientIpFromForwardedFor((await headers()).get("x-forwarded-for"));
+  const rl = await consumeRateLimit("login", ip);
+  if (!rl.ok) {
+    return {
+      status: "error",
+      message: `Demasiados intentos. Probá de nuevo en ${Math.ceil(rl.retryAfterSec / 60)} min.`,
+    };
+  }
+
   const parsed = loginSchema.safeParse({
     email: String(formData.get("email") ?? ""),
     password: String(formData.get("password") ?? ""),
