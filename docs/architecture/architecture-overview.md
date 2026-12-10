@@ -33,7 +33,7 @@ flowchart TD
     TC[Componente Temporizador<br/>timestamps + localStorage como caché]
   end
   subgraph NextApp [Next.js App]
-    MW[Middleware: protección de rutas]
+    MW[Proxy src/proxy.ts: checks optimistas de ruta — Next 16 renombró middleware]
     SA[Server Actions / Route Handlers]
     AUTH[Auth.js: sesión + hash de credenciales]
     subgraph Domain [Capa de dominio pura - lib]
@@ -64,7 +64,7 @@ Responsabilidades:
 - **SessionService**: único punto que puede crear, cerrar, reconciliar o descartar sesiones/intervalos. Aplica RN-D1, RN-11 (una sesión abierta) y RN-D5. Valida monotonicidad de timestamps y tamaños máximos de intervalo.
 - **ActivityService**: CRUD con verificación de propiedad y transiciones de estado válidas.
 - **Cálculos derivados**: funciones/consultas puras para dashboard (orden e inactividad) y tiempos totales. Sin valores almacenados (RNF-12).
-- **Middleware/ Auth**: protege rutas; la autorización fina (propiedad del recurso) se aplica en cada server action, nunca solo en el middleware.
+- **Middleware/Proxy**: `src/proxy.ts` (Next 16) hace solo redirects optimistas leyendo la cookie de sesión (nunca BD: corre en cada request/prefetch); la autorización fina (propiedad del recurso, D-22/D-28) se aplica en el DAL y en cada server action.
 
 ## Modelo de datos (conceptual)
 

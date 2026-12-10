@@ -66,8 +66,9 @@ Las referencias RF-xx / RN-xx / RNF-xx / HU-xx apuntan a los documentos de `docs
   - Dependencias: T2.1.
   - Criterio de aceptación: sesión sobrevive reload (cookie JWE); logout elimina la cookie; el callback valida `sessionVersion` contra BD y un cambio de contraseña invalida sesiones previas. (RF-02, RF-03, D-22)
   - **Hecho 2026-12-09**: (a) `authorize()` real vía `verifyCredentials` (dummy-hash iguala timing email-inexistente vs password-erróneo), callbacks jwt/session con `id`+`sessionVersion`, DAL `authz.getCurrentUser/requireUser` (revalida versión contra BD → revocación D-22). (b) `/login` (form `useActionState` + `signIn`: `AuthError`→error genérico, `NEXT_REDIRECT` se re-lanza), `/account` protegido (PPR: shell estático + contenido tras `<Suspense>`), `logoutAction`. Smoke HTTP end-to-end: anónimo sin filtración, sesión válida muestra datos, logout limpia cookie (`Max-Age=0`), bump de `session_version` revoca token viejo. Lección: bajo `cacheComponents` la lectura de sesión DEBE ir tras `<Suspense>` (ver D-28). Tests: 20 unit/integration. Pendiente: e2e Playwright (T2.6), middleware (T2.3).
-- [ ] T2.3 Middleware de rutas protegidas
+- [x] T2.3 Proxy de rutas protegidas
   - Criterio de aceptación: sin sesión → redirect a `/login`; con sesión → no puede volver a páginas de auth. (RF-06)
+  - **Hecho 2026-12-09**: Next 16 renombró middleware a **`src/proxy.ts`** (doc local). Solo checks optimistas sobre la cookie (`getToken`, sin BD — corre en cada request/prefetch); regla de rutas extraída a `src/lib/route-access.ts` (pura, 5 unit tests). Smoke HTTP: anónimo /account→307 /login · autenticado /login→307 /account · sesión válida→200 con datos · tras logout→307 /login. La autorización fina sigue en el DAL (D-28).
 - [ ] T2.4 Recuperación de contraseña por email
   - Componentes: tokens reset con expiración en BD, interfaz de envío de email (resuelve P-01), pantalla "solicitar reset" y "definir nueva".
   - Dependencias: T2.2.
