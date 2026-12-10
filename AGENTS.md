@@ -35,3 +35,5 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 **Flujo de trabajo**: ramas `main` (estable) + `develop` (integración); trabajar sobre `develop`; un commit por tarea de `TASKS.md` con mensaje conventional en inglés, **previa aprobación del usuario**. No implementar tareas no aprobadas.
 
 **Lectura previa antes de escribir código de una zona**: `docs/architecture/domain-model.md` (entidades y estados de sesión), `docs/product/functional-requirements.md` (RF-xx de la tarea) y `docs/development/testing-strategy.md` (quién prueba qué). Skills de referencia en `.agents/skills/`.
+
+**Plantilla de página privada (cacheComponents — D-28)**: `page.tsx` = shell estático + `<Suspense>` que envuelve un Server Component hijo. Si no hay sesión válida, NO usar `redirect()` del server dentro del stream (no mueve la barra en carga dura y con token revocado rebota en el proxy): renderizar un cliente que ejecute `signOut` (`src/app/(protected)/account/session-expired-redirect.tsx` como referencia). `redirect()` del server solo en contextos bloqueantes (proxy, server actions). Ver `src/app/(protected)/account/`.

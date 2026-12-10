@@ -167,7 +167,7 @@ Convención de referencias: `source-brief §n` refiere al brief original archiva
 - **Contexto**: además de email/contraseña, el usuario quiere iniciar sesión con su cuenta de Google (menos fricción diaria; el reset de contraseña de Google no depende de P-01).
 - **Decisión**: provider Google de Auth.js con `@auth/drizzle-adapter` (reintroducido) sobre las tablas propias `users`/`accounts`/`verification_tokens`; estrategia de sesión `jwt` + `sessionVersion` sin cambios (D-22). Link automático de cuentas: `allowDangerousEmailAccountLinking: true` condicionado a que Google entregue `email_verified: true` (supuesto documentado de esa flag). `users.password_hash` pasa a **nullable** (cuenta Google pura). El reset por email (RF-04) aplica solo a cuentas con `password_hash`.
 - **Alternativas**: mantener sin adapter y hacer upsert manual en el callback `signIn` (reinventar lo que el adapter resuelve, con riesgo de bugs de linking); prohibir el link (dos cuentas para la misma persona, peor UX); Neon Auth/Better Auth (descartado en D-22 por reabrir stack y P-01).
-- **Consecuencias**: OAuth client en Google Cloud Console (credenciales `AUTH_GOOGLE_ID`/`AUTH_GOOGLE_SECRET` en `.env.local` y Vercel — lo crea el usuario); T2.1 ajusta el esquema; nueva T2.7 implementa el flujo con tests de link/duplicados; la superficie de seguridad crece (state/nonce los maneja Auth.js).
+- **Consecuencias**: OAuth client en Google Cloud Console (credenciales `AUTH_GOOGLE_ID`/`AUTH_GOOGLE_SECRET` en `.env.local` y Vercel — lo crea el usuario); T2.1 ajusta el esquema; nueva T2.7 implementa el flujo con tests de link/duplicados; la superficie de seguridad crece (state/nonce los maneja Auth.js). **Implementado 2026-12-10** (T2.7): guard extra `isGoogleEmailVerified` en el callback `signIn`; botón como form-server-action; e2e del wiring en verde; validación manual del consentimiento real pendiente del smoke en producción.
 
 ### D-25 — Flujo branch-first de Neon: una rama `production` hasta datos reales
 - **Fecha**: 2026-12-09 · **Estado**: Propuesto
@@ -190,11 +190,25 @@ Convención de referencias: `source-brief §n` refiere al brief original archiva
 - **Alternativas**: ticket a soporte (lento), dejar el proyecto roto y usar otro nombre (ensucia cuenta/portfolio), protección ON en producción (incompatible con demo pública).
 - **Consecuencias**: push a `main` → deploy de producción; push a `develop`/PR → preview. La política de protección es decisión del usuario (no tocar `ssoProtection` desde el agente sin pedido explícito); si el demo público empieza a pedir login Vercel, el ajuste está en Settings → Deployment Protection → Production. Cerrar Fase 2 debería incluir un smoke post-deploy automatizado (candidato a T7).
 
+### D-28 — Páginas protegidas: lectura de sesión siempre tras `<Suspense>` (cacheComponents)
+- **Fecha**: 2026-12-09 · **Estado**: Confirmado (hallazgo verificado en runtime)
+- **Contexto**: `/account` leía la sesión a nivel de página con `export const instant=false`. Con `cacheComponents`, `auth()` (cookies + `crypto.getRandomValues`) es una lectura request-time que NO puede prerenderizarse: Next emitía "unstable value while prerendering" y servía el shell estático, de modo que ni el `redirect()` ni los datos corrían → la página 200 **sin proteger** (falso negativo en el smoke).
+- **Decisión**: patrón canónico para toda página privada — page.tsx = shell estático + `<Suspense>`; un Server Component hijo (`account-content`) hace `getCurrentUser()` y, sin sesión válida, renderiza `SessionExpiredRedirect` (cliente) que ejecuta `signOut`. `/account` quedó como Partial Prerender (◐) con e2e verde (6/6).
+- **Alternativas**: `instant=false` a nivel página (no basta: no envuelve el await), middleware-only (T2.3 complementa, no reemplaza la autorización fina RNF-02), `redirect()` del servidor dentro del límite (falla en carga dura: llega como instrucción de vuelo y no mueve la barra; y navegar a `/login` con token revocado pero bien formado rebotaba en el proxy → **loop**).
+- **Consecuencias**: plantilla obligatoria para dashboard (F4), detalle (F6) y temporizador (F5); documentado en AGENTS.md. Regla: `redirect()` del server solo en contextos bloqueantes (proxy, server actions); dentro de streams PPR se usa client-side `signOut`/`router`.
+
+### D-29 — Rate limiting por BD con ventana fija (sin servicios externos)
+- **Fecha**: 2026-12-09 · **Estado**: Confirmado
+- **Contexto**: RNF-03 exige limitar fuerza bruta en login/registro/reset. En serverless (Vercel) los contadores en memoria no funcionan entre instancias; Upstash/Redis sería un servicio extra fuera del MVP.
+- **Decisión**: tabla `rate_limits` (clave `action:identifier`, contador, inicio de ventana) con upsert atómico único por request; ventana fija. Defaults: login/registro 5/15min, reset 3/30min (calibrables, P-04). Identificador: IP (`x-forwarded-for` primer hop) para login/registro; email para reset. Purga oportunista (~5% de requests) de ventanas vencidas.
+- **Alternativas**: Vercel WAF (config de dashboard, opaca, no portable fuera de Vercel — se puede sumar después como capa extra); Upstash QStash/Redis (dependencia externa que el brief pide evitar); memoria (roto en serverless).
+- **Consecuencias**: 1 escritura/atribución por intento en acciones sensibles — costo irrelevante a escala MVP; la lógica vive en `src/server/rate-limit.ts` testeada contra Neon real. Si el tráfico crece, migrar a WAF/Redis sin tocar callers (misma firma).
+
 ## Cuestiones pendientes
 
 | ID | Tema | Qué falta para resolverlo |
 | --- | --- | --- |
-| P-01 | Proveedor de email definitivo (Resend vs SMTP) | Prueba con cuenta real en Fase 2 (D-09). |
+| P-01 | Proveedor de email definitivo (Resend vs SMTP) | **Cerrada 2026-12-09**: Resend elegido por el usuario; adaptador fetch sin SDK en `src/server/email.ts`, modo consola sin API key. Falta que el usuario cree la cuenta/key (instrucciones en docs/development/service-setup.md). |
 | P-02 | Plan/dominio de Vercel y estrategia de envs de producción | **Cerrada 2026-12-09**: hobby plan, dominio `activity-tracker-delta-sand.vercel.app`, envs migradas por API (ver D-27). |
 | P-03 | Diseño visual del dashboard y onboarding de primera visita | Maquetación en Fases 4/6; puede ser manual. |
 | P-04 | Calibración de umbrales D-13 y tolerancia D-05 con uso real | Tras 2 semanas de uso personal. |
@@ -202,6 +216,7 @@ Convención de referencias: `source-brief §n` refiere al brief original archiva
 | P-06 | Validación de los criterios de éxito 1–2 de product-overview.md (uso personal y tiempo de lectura del dashboard) | Uso real post-MVP. |
 | P-07 | ¿Añadir heartbeat para sincronización real entre pestañas/dispositivos? | Solo si post-MVP el uso multi-dispositivo lo exige (D-15). |
 | P-08 | Ubicación de preferencias de Pomodoro por usuario (M-01) | Diseño de detalle en Fase 5. |
+| P-09 | Job e2e de Playwright en CI | Agregar secrets `DATABASE_URL`/`AUTH_SECRET` al repo y habilitar el job en ci.yml; hoy el e2e corre local. |
 
 ## Desviaciones respecto al plan
 

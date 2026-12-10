@@ -30,7 +30,7 @@ Centralizar actividades que suelen quedar abandonadas entre alternancias de foco
 | Validación | Zod | Un esquema de validación compartido cliente/servidor |
 | Estilos | Tailwind CSS | UI rápida y consistente, responsive desde el diseño |
 | Tests | Vitest + Playwright | Unitarios de dominio y flujos e2e críticos |
-| Email transaccional | Resend o SMTP (P-01) | Recuperación de contraseña |
+| Email transaccional | Resend (API REST por fetch, sin SDK) | Recuperación de contraseña; modo consola sin API key (D-09/P-01 cerrada) |
 | Despliegue | Vercel | Origen de Next.js, integración nativa con Neon |
 
 El detalle técnico está en [docs/architecture/architecture-overview.md](docs/architecture/architecture-overview.md).
@@ -78,6 +78,7 @@ Nota: Auth.js se instalará desde el paquete `next-auth` (v5); confirmar canal/v
 - [Modelo de dominio](docs/architecture/domain-model.md) — entidades, invariantes y estados.
 - [Plan de implementación](docs/development/implementation-plan.md) — estrategia por fases.
 - [Estrategia de pruebas](docs/development/testing-strategy.md) — niveles, riesgos y herramientas.
+- [Configuración de servicios](docs/development/service-setup.md) — Resend y Google OAuth paso a paso.
 - [Registro de decisiones](docs/decisions.md) — ADRs y pendientes.
 - [Plan de tareas](TASKS.md) — checklist ejecutable y estado.
 

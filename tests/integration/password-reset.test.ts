@@ -1,0 +1,121 @@
+import { afterAll, describe, expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+import { closeDb, getDb } from "@/db";
+import { passwordResetTokens, users } from "@/db/schema";
+import { registerUser, verifyCredentials } from "@/server/user-service";
+import {
+  completePasswordReset,
+  hashToken,
+  requestPasswordReset,
+  RESET_TTL_MINUTES,
+} from "@/server/password-reset";
+
+// Mock del adaptador: capturamos el html del email para extraer el token
+// crudo sin red ni consola (el link solo viaja por email, nunca por BD).
+const sentEmails: { to: string; subject: string; html: string }[] = [];
+vi.mock("@/server/email", () => ({
+  sendEmail: async (m: { to: string; subject: string; html: string }) => {
+    sentEmails.push(m);
+  },
+}));
+
+const hasDb = Boolean(process.env.DATABASE_URL);
+const emailFor = (tag: string) =>
+  `e2e-reset-${tag}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@example.test`;
+
+async function userByEmail(email: string) {
+  const [u] = await getDb()
+    .select()
+    .from(users)
+    .where(eq(users.email, email))
+    .limit(1);
+  return u;
+}
+
+function lastToken(): string {
+  const m = sentEmails.at(-1)!.html.match(/\/reset-password\/([\w-]+)/);
+  if (!m) throw new Error("el email no contiene el link de reset");
+  return m[1];
+}
+
+afterAll(async () => {
+  if (!hasDb) return;
+  await getDb().execute(sql`DELETE FROM users WHERE email LIKE 'e2e-reset-%'`);
+  await closeDb();
+});
+
+describe.skipIf(!hasDb)("reset de contraseña (RF-04)", () => {
+  it("hashToken es sha256 hex determinístico de 64", () => {
+    const h = hashToken("abc");
+    expect(h).toMatch(/^[0-9a-f]{64}$/);
+    expect(h).toBe(hashToken("abc"));
+  });
+
+  it("email desconocido: sin fila, sin email, sin error (anti-enumeración)", async () => {
+    const before = sentEmails.length;
+    await expect(
+      requestPasswordReset(emailFor("ghost")),
+    ).resolves.toBeUndefined();
+    expect(sentEmails.length).toBe(before);
+  });
+
+  it("flujo completo: link único, cambio de pass, revocación de sesiones", async () => {
+    const email = emailFor("flow");
+    await registerUser({ email, password: "originales1" });
+
+    await requestPasswordReset(email);
+    expect(sentEmails.at(-1)?.to).toBe(email);
+
+    // la BD guarda solo el hash
+    const [row] = await getDb()
+      .select()
+      .from(passwordResetTokens)
+      .where(eq(passwordResetTokens.userId, (await userByEmail(email)).id));
+    expect(row.tokenHash).toBe(hashToken(lastToken()));
+    expect(row.tokenHash).not.toContain(lastToken());
+    expect(row.expiresAt.getTime()).toBeGreaterThan(Date.now());
+
+    const token = lastToken();
+    const res = await completePasswordReset(token, "nuevapatron1");
+    expect(res.ok).toBe(true);
+
+    const updated = await userByEmail(email);
+    expect(updated.sessionVersion).toBe(1); // D-22: sesiones anteriores revocadas
+    // la pass vieja ya no autentica, la nueva sí
+    expect(await verifyCredentials(email, "originales1")).toBeNull();
+    expect(await verifyCredentials(email, "nuevapatron1")).not.toBeNull();
+
+    // segundo uso del mismo token → inválido
+    const again = await completePasswordReset(token, "otrapass123");
+    expect(again).toEqual({ ok: false, error: "invalid_or_expired" });
+  });
+
+  it("vencer el TTL invalida el token", async () => {
+    const email = emailFor("ttl");
+    await registerUser({ email, password: "originales1" });
+    await requestPasswordReset(email);
+    const token = lastToken();
+
+    await getDb().execute(
+      sql`UPDATE password_reset_tokens SET expires_at = now() - interval '1 minute' WHERE token_hash = ${hashToken(token)}`,
+    );
+    const res = await completePasswordReset(token, "nuevapatron1");
+    expect(res.ok).toBe(false);
+  });
+
+  it("pedir un segundo link invalida el primero", async () => {
+    const email = emailFor("single");
+    await registerUser({ email, password: "originales1" });
+
+    await requestPasswordReset(email);
+    const first = lastToken();
+    await requestPasswordReset(email);
+    const second = lastToken();
+    expect(first).not.toBe(second);
+
+    expect((await completePasswordReset(first, "una1234567")).ok).toBe(false);
+    expect((await completePasswordReset(second, "otra123456")).ok).toBe(true);
+    expect(RESET_TTL_MINUTES).toBeGreaterThan(0);
+  });
+});
