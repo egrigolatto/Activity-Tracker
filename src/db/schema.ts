@@ -1,6 +1,7 @@
 import {
   index,
   integer,
+  pgEnum,
   pgTable,
   primaryKey,
   text,
@@ -124,3 +125,71 @@ export const accounts = pgTable(
     }),
   ],
 );
+
+// categories — tabla seed compartida (D-12). Predefinidas en el MVP; la
+// estructura habilita categorías por usuario post-MVP sin migrar datos.
+export const categories = pgTable(
+  "categories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    slug: text("slug").notNull(),
+    name: text("name").notNull(),
+  },
+  (t) => [uniqueIndex("categories_slug_key").on(t.slug)],
+);
+
+export const CATEGORY_SLUGS = [
+  "proyecto",
+  "curso",
+  "aprendizaje",
+  "lectura",
+  "personal",
+  "otro",
+] as const;
+
+// activity_status — estados del source-brief §3.2. Enum nativo de Postgres:
+// la validez del estado se garantiza aunque la app tenga un bug (RN/RNF-05).
+export const activityStatusEnum = pgEnum("activity_status", [
+  "active",
+  "paused",
+  "completed",
+  "archived",
+]);
+
+// activities — unidad de seguimiento (RN-01: pertenece a un único usuario).
+// Sin campos derivados (última sesión, totales): RNF-12.
+export const activities = pgTable(
+  "activities",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }), // D-08: borrado en cascada
+    categoryId: uuid("category_id")
+      .notNull()
+      .references(() => categories.id, { onDelete: "restrict" }), // seed: no se borran
+    name: text("name").notNull(),
+    description: text("description"),
+    status: activityStatusEnum("status").notNull().default("active"),
+    createdAt: timestamp("created_at", {
+      mode: "date",
+      withTimezone: true,
+    })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", {
+      mode: "date",
+      withTimezone: true,
+    })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    // índice del dashboard (Fase 4): activities activas del usuario por antigüedad
+    index("activities_user_status_idx").on(t.userId, t.status),
+    index("activities_user_created_idx").on(t.userId, t.createdAt),
+  ],
+);
+
+export type Activity = typeof activities.$inferSelect;
+export type NewActivity = typeof activities.$inferInsert;

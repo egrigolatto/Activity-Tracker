@@ -1,7 +1,7 @@
 # Plan de tareas — Activity Tracker
 
-> Última actualización: 2026-12-10
-> Estado general: **Fase 2 completada** ✅ (T2.1–T2.7) — próxima: Fase 3 (actividades, pendiente de aprobación)
+> Última actualización: 2026-12-12
+> Estado general: **Fase 3 en curso** (T3.1 ✅ — siguiente T3.2). Fases 0–2 completadas y validadas en producción.
 
 ## Definición de terminado (por tarea)
 
@@ -90,12 +90,20 @@ Las referencias RF-xx / RN-xx / RNF-xx / HU-xx apuntan a los documentos de `docs
 
 ---
 
-## Fase 3 — Actividades (hoja de ruta; se desglosa al iniciar)
+## Fase 3 — Actividades (desglosada 2026-12-12)
 
-- [ ] T3.1 Esquema `category` (seed) + `activity` con estado y FKs. (RF-07, RF-11, RF-12)
-- [ ] T3.2 CRUD de actividades con validación y confirmación de borrado en cascada. (RF-08..RF-10)
-- [ ] T3.3 Transiciones de estado + listado filtrado por usuario. (RF-11, RN-14)
-- [ ] T3.4 Tests: unitarios de validación/transiciones, integración de propiedad (U1↛U2, RF-05), e2e CRUD.
+- [x] T3.1 Esquema categories + activities
+  - Componentes: `categories` (slug UK, seed 6 valores D-12), `activities` (userId FK cascade, categoryId FK restrict, `activity_status` enum PG, timestamps, índices dashboard), migración 0004 aplicada, `pnpm db:seed` idempotente (`.mjs` sin deps, verificado 2x).
+  - Dependencias: T2.x.
+  - Criterio de aceptación: migración limpia en Neon; integration tests de FK/enum/cascade (54 unit+integration verdes).
+  - **Hecho 2026-12-12**: incluye hallazgo de test reutilizado (errores de Drizzle viajan en `cause` — mismo helper que D-29).
+- [ ] T3.2 `activity-service` (CRUD dueño-céntrico) + Zod
+  - Componentes: `src/server/activity-service.ts` (`create/list/get/update/changeStatus/deleteActivityPreview/delete`), `src/lib/validations/activity.ts`; **toda operación filtra por userId (RN-01/RN-15)**; recursos ajenos → null/404; confirmación de borrado expone nº de sesiones (tablas F5 → devolver 0 hasta entonces, interfaz ya lista).
+  - Criterio: unit de validaciones/transiciones de estado (RF-11, RN-14); integración U1↛U2 (404) y borrado en cascada.
+- [ ] T3.3 UI de actividades
+  - Componentes: `/activities` (PPR protegida, lista del usuario), alta/edición (modal o página), cambio de estado, borrado con confirmación (RF-07…RF-10).
+  - Criterio: e2e CRUD completo (crear DocuMind → editar → pausar → borrar).
+- [ ] T3.4 Cierre de fase: cobertura, limpieza, doc de decisiones local
 
 ## Fase 4 — Dashboard (hoja de ruta)
 
