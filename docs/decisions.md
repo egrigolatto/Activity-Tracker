@@ -204,6 +204,13 @@ Convención de referencias: `source-brief §n` refiere al brief original archiva
 - **Alternativas**: Vercel WAF (config de dashboard, opaca, no portable fuera de Vercel — se puede sumar después como capa extra); Upstash QStash/Redis (dependencia externa que el brief pide evitar); memoria (roto en serverless).
 - **Consecuencias**: 1 escritura/atribución por intento en acciones sensibles — costo irrelevante a escala MVP; la lógica vive en `src/server/rate-limit.ts` testeada contra Neon real. Si el tráfico crece, migrar a WAF/Redis sin tocar callers (misma firma).
 
+### D-31 — Link de reset derivado del origin de la request (allowlist)
+- **Fecha**: 2026-12-12 · **Estado**: Confirmado (bug reportado por el usuario en el smoke de producción)
+- **Contexto**: el reset enviado desde producción generaba emails con `http://localhost:3000/...`: el link se construía con `AUTH_URL` (variable que decidimos no poner en Vercel, D-22/D-27) y caía al fallback de desarrollo. Los links de email no pueden deducirse de "la request del navegador" como las cookies: hay que inyectarlos explícitamente.
+- **Decisión**: `requestPasswordReset` recibe el `origin` de la request (server action) y lo usa como base SOLO si pasa una allowlist (`localhost|127.0.0.1|*.vercel.app`); si no, fallback `AUTH_URL` → localhost. Un Origin forjado por un atacante no puede poner un dominio de phishing en el email de un usuario.
+- **Alternativas**: fijar `SITE_URL`/`AUTH_URL` solo en Vercel (simple pero manual por ambiente y no cubre previews dinámicos); confiar el Origin sin validar (vulnerable); hardcodear el dominio de producción (se rompe con previews).
+- **Consecuencias**: con dominio propio en el futuro hay que ampliar la allowlist (o setear `AUTH_URL`, que sigue respetándose como fallback). Test de regresión: el html del email contiene la base del origin.
+
 ### D-30 — Cookie `__Secure-` en producción: lectura explícita en el proxy
 - **Fecha**: 2026-12-12 · **Estado**: Confirmado (bug reproducido y verificado end-to-end)
 - **Contexto**: login Google OK en local pero en Vercel rebotaba a `/login` sin logs ni errores. Sondas externas (cookie JWE fabricada con el mismo `AUTH_SECRET`): `/api/auth/session` respondía sesión completa ✓ pero `/account` devolvía 307 ✗ → el proxy no encontraba la cookie: Auth.js la escribe como `__Secure-authjs.session-token` bajo HTTPS y `getToken` del proxy buscaba el nombre http (`authjs.session-token`).

@@ -40,7 +40,7 @@ export async function forgotPasswordAction(
   }
 
   try {
-    await requestPasswordReset(email);
+    await requestPasswordReset(email, (await headers()).get("origin"));
   } catch {
     // La caída de Resend no debe revelar si el email existe; el usuario
     // reintenta y el servidor loguea el detalle.
