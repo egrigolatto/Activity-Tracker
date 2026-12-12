@@ -1,6 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getToken } from "next-auth/jwt";
-import { proxyRedirect, routeKind } from "@/lib/route-access";
+import { decode } from "next-auth/jwt";
+import {
+  pickSessionCookieName,
+  proxyRedirect,
+  routeKind,
+} from "@/lib/route-access";
 
 // Proxy de Next 16 (antes middleware): SOLO checks optimistas sobre la cookie
 // de sesión — nunca BD (corre en todo request/prefetch, guía authentication).
@@ -13,8 +17,26 @@ export async function proxy(request: NextRequest) {
   const secret = process.env.AUTH_SECRET;
   if (!secret) return NextResponse.next(); // sin config, el DAL ya protege
 
-  const token = await getToken({ req: request, secret });
-  const to = proxyRedirect(kind, Boolean(token?.id));
+  // Auth.js usa nombres de cookie distintos por esquema (ver D-30): se lee el
+  // que exista y se decodifica con ese salt.
+  const cookies = request.cookies
+    .getAll()
+    .reduce<Record<string, string>>((acc, c) => {
+      acc[c.name] = c.value;
+      return acc;
+    }, {});
+  const cookieName = pickSessionCookieName(cookies);
+  let isLoggedIn = false;
+  if (cookieName) {
+    const token = await decode({
+      token: cookies[cookieName],
+      secret,
+      salt: cookieName,
+    });
+    isLoggedIn = Boolean(token?.id);
+  }
+
+  const to = proxyRedirect(kind, isLoggedIn);
   if (to) {
     return NextResponse.redirect(new URL(to, request.url));
   }

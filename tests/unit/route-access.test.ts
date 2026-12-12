@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { proxyRedirect, routeKind } from "@/lib/route-access";
+import {
+  pickSessionCookieName,
+  proxyRedirect,
+  routeKind,
+} from "@/lib/route-access";
 
 describe("routeKind (RF-06)", () => {
   it("clasifica auth, protegidas y públicas", () => {
@@ -23,6 +27,17 @@ describe("proxyRedirect", () => {
   });
   it("con sesión en página de auth → /account", () => {
     expect(proxyRedirect("auth", true)).toBe("/account");
+  });
+
+  it("elige la cookie de sesión según esquema (D-30)", () => {
+    expect(
+      pickSessionCookieName({ "__Secure-authjs.session-token": "jwe" }),
+    ).toBe("__Secure-authjs.session-token");
+    expect(pickSessionCookieName({ "authjs.session-token": "jwe" })).toBe(
+      "authjs.session-token",
+    );
+    expect(pickSessionCookieName({ otra: "x" })).toBeUndefined();
+    expect(pickSessionCookieName({})).toBeUndefined();
   });
   it("casos que dejan pasar", () => {
     expect(proxyRedirect("protected", true)).toBeNull();

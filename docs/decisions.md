@@ -204,6 +204,13 @@ Convención de referencias: `source-brief §n` refiere al brief original archiva
 - **Alternativas**: Vercel WAF (config de dashboard, opaca, no portable fuera de Vercel — se puede sumar después como capa extra); Upstash QStash/Redis (dependencia externa que el brief pide evitar); memoria (roto en serverless).
 - **Consecuencias**: 1 escritura/atribución por intento en acciones sensibles — costo irrelevante a escala MVP; la lógica vive en `src/server/rate-limit.ts` testeada contra Neon real. Si el tráfico crece, migrar a WAF/Redis sin tocar callers (misma firma).
 
+### D-30 — Cookie `__Secure-` en producción: lectura explícita en el proxy
+- **Fecha**: 2026-12-12 · **Estado**: Confirmado (bug reproducido y verificado end-to-end)
+- **Contexto**: login Google OK en local pero en Vercel rebotaba a `/login` sin logs ni errores. Sondas externas (cookie JWE fabricada con el mismo `AUTH_SECRET`): `/api/auth/session` respondía sesión completa ✓ pero `/account` devolvía 307 ✗ → el proxy no encontraba la cookie: Auth.js la escribe como `__Secure-authjs.session-token` bajo HTTPS y `getToken` del proxy buscaba el nombre http (`authjs.session-token`).
+- **Decisión**: el proxy lee `req.cookies`, detecta qué nombre de cookie de sesión existe (`pickSessionCookieName`, puro y testeado) y decodifica con `decode({ token, secret, salt: nombre })`.
+- **Alternativas**: `getToken({ cookieName })` (varía entre versiones beta del API); forzar nombres sin prefijo (perdería seguridad); middleware sin detección (el bug actual).
+- **Consecuencias**: el patrón vale para cualquier lector externo de la cookie (jobs, debugging). Lección operativa: los logs de Vercel solo registran advertencias/errores de función → un 307 silencioso del proxy es indetectable por logs; la sonda con cookie fabricada fue lo que lo demostró en minutos.
+
 ## Cuestiones pendientes
 
 | ID | Tema | Qué falta para resolverlo |
