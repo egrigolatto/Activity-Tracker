@@ -11,6 +11,22 @@ export const PROTECTED_PREFIXES = [
 
 export type RouteKind = "auth" | "protected" | "public";
 
+/**
+ * Auth.js escribe la sesión con nombre `__Secure-authjs.session-token` bajo
+ * HTTPS y `authjs.session-token` en http://localhost. getToken no prueba
+ * ambos por default: hay que detectar la cookie presente (bug que devolvía
+ * 307 a /login solo en producción).
+ */
+export function pickSessionCookieName(
+  cookies: Record<string, string | undefined>,
+): string | undefined {
+  if (cookies["__Secure-authjs.session-token"]) {
+    return "__Secure-authjs.session-token";
+  }
+  if (cookies["authjs.session-token"]) return "authjs.session-token";
+  return undefined;
+}
+
 export function routeKind(pathname: string): RouteKind {
   if (AUTH_ROUTES.some((r) => pathname === r)) return "auth";
   if (
