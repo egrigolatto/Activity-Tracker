@@ -6,6 +6,7 @@ import { getDb } from "@/db";
 import { accounts, users } from "@/db/schema";
 import { verifyCredentials } from "@/server/user-service";
 import { isGoogleEmailVerified } from "@/lib/authz-google";
+import { hydrateJwtToken } from "@/lib/auth-jwt";
 
 // Auth.js v5 — D-04/D-22/D-24.
 // Estrategia jwt (obligatoria con Credentials): la cookie es un JWE. El adapter
@@ -72,11 +73,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return true;
     },
     jwt({ token, user }) {
-      if (user) {
-        token.id = user.id;
-        token.sessionVersion = user.sessionVersion;
-      }
-      return token;
+      return hydrateJwtToken(token, user);
     },
     session({ session, token }) {
       // El token llega tipado desde el @auth/core anidado (pnpm), donde el
