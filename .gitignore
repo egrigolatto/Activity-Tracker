@@ -44,3 +44,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 .neon
+
+docs/
+# Documentación de proyecto: local por decisión del usuario (no versionar)
+docs/
