@@ -79,6 +79,7 @@ Nota: Auth.js se instalará desde el paquete `next-auth` (v5); confirmar canal/v
 - [Plan de implementación](docs/development/implementation-plan.md) — estrategia por fases.
 - [Estrategia de pruebas](docs/development/testing-strategy.md) — niveles, riesgos y herramientas.
 - [Configuración de servicios](docs/development/service-setup.md) — Resend y Google OAuth paso a paso.
+- [Mapa de integraciones](docs/development/integrations-tooling.md) — cómo operar GitHub/Vercel/Neon por CLI y API.
 - [Registro de decisiones](docs/decisions.md) — ADRs y pendientes.
 - [Plan de tareas](TASKS.md) — checklist ejecutable y estado.
 
