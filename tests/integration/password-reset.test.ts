@@ -55,7 +55,7 @@ describe.skipIf(!hasDb)("reset de contraseña (RF-04)", () => {
   it("email desconocido: sin fila, sin email, sin error (anti-enumeración)", async () => {
     const before = sentEmails.length;
     await expect(
-      requestPasswordReset(emailFor("ghost")),
+      requestPasswordReset(emailFor("ghost"), "https://e2e-app.vercel.app"),
     ).resolves.toBeUndefined();
     expect(sentEmails.length).toBe(before);
   });
@@ -64,8 +64,12 @@ describe.skipIf(!hasDb)("reset de contraseña (RF-04)", () => {
     const email = emailFor("flow");
     await registerUser({ email, password: "originales1" });
 
-    await requestPasswordReset(email);
+    await requestPasswordReset(email, "https://e2e-app.vercel.app");
     expect(sentEmails.at(-1)?.to).toBe(email);
+    // el link del email respeta el origen de la request (D-31)
+    expect(sentEmails.at(-1)?.html).toContain(
+      "https://e2e-app.vercel.app/reset-password/",
+    );
 
     // la BD guarda solo el hash
     const [row] = await getDb()
@@ -94,7 +98,7 @@ describe.skipIf(!hasDb)("reset de contraseña (RF-04)", () => {
   it("vencer el TTL invalida el token", async () => {
     const email = emailFor("ttl");
     await registerUser({ email, password: "originales1" });
-    await requestPasswordReset(email);
+    await requestPasswordReset(email, "https://e2e-app.vercel.app");
     const token = lastToken();
 
     await getDb().execute(
@@ -108,9 +112,9 @@ describe.skipIf(!hasDb)("reset de contraseña (RF-04)", () => {
     const email = emailFor("single");
     await registerUser({ email, password: "originales1" });
 
-    await requestPasswordReset(email);
+    await requestPasswordReset(email, "https://e2e-app.vercel.app");
     const first = lastToken();
-    await requestPasswordReset(email);
+    await requestPasswordReset(email, "https://e2e-app.vercel.app");
     const second = lastToken();
     expect(first).not.toBe(second);
 

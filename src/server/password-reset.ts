@@ -22,8 +22,28 @@ export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
+// Solo orígenes que controlamos: evita que un Origin forjado derive links de
+// phishing en los emails (el header lo manda el cliente).
+function trustedRequestOrigin(origin: string | null): string | null {
+  if (!origin) return null;
+  try {
+    const host = new URL(origin).host;
+    if (
+      /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) ||
+      host.endsWith(".vercel.app")
+    )
+      return origin;
+  } catch {
+    // origin malformado
+  }
+  return null;
+}
+
 /** Siempre ok visible; los errores reales van al log del servidor. */
-export async function requestPasswordReset(email: string): Promise<void> {
+export async function requestPasswordReset(
+  email: string,
+  requestOrigin: string | null,
+): Promise<void> {
   const normalized = email.trim().toLowerCase();
   const [user] = await getDb()
     .select({ id: users.id })
@@ -49,7 +69,10 @@ export async function requestPasswordReset(email: string): Promise<void> {
     .insert(passwordResetTokens)
     .values({ userId: user.id, tokenHash: hashToken(token), expiresAt });
 
-  const baseUrl = process.env.AUTH_URL ?? "http://localhost:3000";
+  const baseUrl =
+    trustedRequestOrigin(requestOrigin) ??
+    process.env.AUTH_URL ??
+    "http://localhost:3000";
   const link = `${baseUrl}/reset-password/${token}`;
   await sendEmail({
     to: normalized,
