@@ -97,9 +97,10 @@ Las referencias RF-xx / RN-xx / RNF-xx / HU-xx apuntan a los documentos de `docs
   - Dependencias: T2.x.
   - Criterio de aceptación: migración limpia en Neon; integration tests de FK/enum/cascade (54 unit+integration verdes).
   - **Hecho 2026-12-12**: incluye hallazgo de test reutilizado (errores de Drizzle viajan en `cause` — mismo helper que D-29).
-- [ ] T3.2 `activity-service` (CRUD dueño-céntrico) + Zod
+- [x] T3.2 `activity-service` (CRUD dueño-céntrico) + Zod
   - Componentes: `src/server/activity-service.ts` (`create/list/get/update/changeStatus/deleteActivityPreview/delete`), `src/lib/validations/activity.ts`; **toda operación filtra por userId (RN-01/RN-15)**; recursos ajenos → null/404; confirmación de borrado expone nº de sesiones (tablas F5 → devolver 0 hasta entonces, interfaz ya lista).
   - Criterio: unit de validaciones/transiciones de estado (RF-11, RN-14); integración U1↛U2 (404) y borrado en cascada.
+  - **Hecho 2026-12-12**: service + validaciones (`activity.ts` con la tabla de transiciones como función pura del domain-model). Unit: transiciones + schemas; integración con dos dueños: invisibilidad ajena (get/list/update/status/delete), ciclo RN-14, delete→not_found idempotente. Suite 65/66 ✓. Aprendizajes Drizzle: `returning` no admite columnas de join (relectura con `getActivity`); shape cruzado exige `innerJoin` explícito.
 - [ ] T3.3 UI de actividades
   - Componentes: `/activities` (PPR protegida, lista del usuario), alta/edición (modal o página), cambio de estado, borrado con confirmación (RF-07…RF-10).
   - Criterio: e2e CRUD completo (crear DocuMind → editar → pausar → borrar).
