@@ -48,7 +48,7 @@ export const E2E_PASSWORD = "e2ePassSeguro1";
 export async function createTestUser(
   email: string,
   password = E2E_PASSWORD,
-): Promise<void> {
+): Promise<string> {
   const argon2 = await import("@node-rs/argon2");
   const hash = await argon2.hash(password, {
     algorithm: 2,
@@ -56,14 +56,41 @@ export async function createTestUser(
     timeCost: 2,
     parallelism: 1,
   });
-  await db().query(
-    "INSERT INTO users (email, password_hash, name) VALUES ($1, $2, $3)",
+  const r = await db().query(
+    "INSERT INTO users (email, password_hash, name) VALUES ($1, $2, $3) RETURNING id",
     [email, hash, "E2E Tester"],
   );
+  return r.rows[0].id as string;
 }
 
 export async function deleteTestUser(email: string): Promise<void> {
   await db().query("DELETE FROM users WHERE email = $1", [email]);
+}
+
+/** Actividades con antigüedades fijas para probar orden/indicadores (T4.3, D-18). */
+export async function seedDashboardActivities(userId: string): Promise<void> {
+  const cats = await db().query(
+    "SELECT id FROM categories WHERE slug = ANY($1)",
+    [["proyecto", "curso", "otro"]],
+  );
+  const specs: [string, number, number][] = [
+    ["Antigua F4", 30, 0], // rojo
+    ["Media F4", 10, 1], // amarillo
+    ["Nueva F4", 1, 2], // verde
+  ];
+  for (const [name, days, catIdx] of specs) {
+    await db().query(
+      `INSERT INTO activities (user_id, category_id, name, created_at)
+       VALUES ($1, $2, $3, now() - ($4 || ' days')::interval)`,
+      [userId, cats.rows[catIdx].id, name, String(days)],
+    );
+  }
+  // una pausada que NO debe aparecer (RN-06)
+  await db().query(
+    `INSERT INTO activities (user_id, category_id, name, status, created_at)
+     VALUES ($1, $2, 'Pausada invisible', 'paused', now() - interval '40 days')`,
+    [userId, cats.rows[0].id],
+  );
 }
 
 /**

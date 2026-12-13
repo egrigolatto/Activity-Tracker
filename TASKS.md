@@ -108,11 +108,17 @@ Las referencias RF-xx / RN-xx / RNF-xx / HU-xx apuntan a los documentos de `docs
 - [x] T3.4 Cierre de fase: cobertura, limpieza, doc de decisiones local
   - **Hecho 2026-12-13**: auditoría RF-07…RF-12 con trazas (list/get y categories anotadas en código); removidos los 5 svgs huérfanos del template; README (roadmap + demo) actualizado; suite final: 65/66 vitest, 14/14 e2e, CI en verde por cada commit.
 
-## Fase 4 — Dashboard (hoja de ruta)
+## Fase 4 — Dashboard (desglosada 2026-12-13)
 
-- [ ] T4.1 Consulta derivada de orden (COALESCE última sesión / creación) + índices; diseñada para funcionar sin tabla `session` (existe desde Fase 5, D-18). (RF-13..16, RNF-12)
-- [ ] T4.2 Tarjetas con campos de RF-14 e indicador por umbrales D-13. (RF-14, RF-15, RF-17)
-- [ ] T4.3 Tests: unitarias del orden/derivaciones, e2e con actividades sin sesiones y estados mixtos (D-18), responsive.
+- [x] T4.1 Consulta derivada del dashboard
+  - Criterio: unit del cálculo de días/umbrales (reloj inyectado); integración de orden con/creación mixta.
+  - **Hecho 2026-12-13**: `src/lib/inactivity.ts` (puro: días + niveles 7/21 con umbrales inyectables, 4 unit) + `src/server/dashboard.ts` (`getDashboardActivities`: solo `active` RN-05/06, oldest-first, `lastSessionAt/totalMs` nulos hasta F5 — la forma del tipo ya está lista para el COALESCE, D-18). 2 integración (exclusión pausadas, aislamiento de dueño, niveles por antigüedad). Flak resuelto: backdates con margen de 1 min vs floor de `now()` del server.
+- [x] T4.2 Página /activities/:dashboard + tarjetas RF-14
+  - Criterio: responsive; vacío y mixtos.
+  - **Hecho**: `/dashboard` PPR (◐) con shell estático + feed en Suspense (D-28), `DashboardCard` con rank, chip de nivel (`data-level`), métricas RF-14, badge "sin sesiones" (RN-D2/RF-15) por `data-testid`, vacío con CTA; link "Panel" desde `/account`.
+- [x] T4.3 e2e dashboard
+  - Criterio (D-18): orden con antigüedades/estados mixtos y badge "sin sesiones"; orden con sesiones → F5.
+  - **Hecho**: `seedDashboardActivities` (30/10/1 días + una pausada de 40 que no debe verse) + 2 specs (anónimo 307; orden, chips por umbral, 3 badges). Suite total: **16/16 e2e**, 72 vitest, typecheck 0.
 
 ## Fase 5 — Temporizador y sesiones (hoja de ruta; fase crítica)
 
