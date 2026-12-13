@@ -101,9 +101,10 @@ Las referencias RF-xx / RN-xx / RNF-xx / HU-xx apuntan a los documentos de `docs
   - Componentes: `src/server/activity-service.ts` (`create/list/get/update/changeStatus/deleteActivityPreview/delete`), `src/lib/validations/activity.ts`; **toda operación filtra por userId (RN-01/RN-15)**; recursos ajenos → null/404; confirmación de borrado expone nº de sesiones (tablas F5 → devolver 0 hasta entonces, interfaz ya lista).
   - Criterio: unit de validaciones/transiciones de estado (RF-11, RN-14); integración U1↛U2 (404) y borrado en cascada.
   - **Hecho 2026-12-12**: service + validaciones (`activity.ts` con la tabla de transiciones como función pura del domain-model). Unit: transiciones + schemas; integración con dos dueños: invisibilidad ajena (get/list/update/status/delete), ciclo RN-14, delete→not_found idempotente. Suite 65/66 ✓. Aprendizajes Drizzle: `returning` no admite columnas de join (relectura con `getActivity`); shape cruzado exige `innerJoin` explícito.
-- [ ] T3.3 UI de actividades
+- [x] T3.3 UI de actividades
   - Componentes: `/activities` (PPR protegida, lista del usuario), alta/edición (modal o página), cambio de estado, borrado con confirmación (RF-07…RF-10).
   - Criterio: e2e CRUD completo (crear DocuMind → editar → pausar → borrar).
+  - **Hecho 2026-12-13**: páginas `/activities` (shell + Suspense, D-28), `/activities/new` y `/activities/[id]/edit` (esta `instant=false`: resolver `params` dentro de Suspense con navegación SPA dejaba el form montado-oculto — hallazgo documentado); acciones server dueño-céntricas (`requireUserId` en cada action); `ActivityForm` reutilizado, `StatusButtons` (form+bind por transición permitida), `DeleteButton` en dos pasos con texto de sesiones (sessionCount listo para F5), etiquetas ES en `src/lib/labels.ts`, home reemplazada por landing con CTAs, link a actividades desde `/account`. E2E nuevo (4 specs: anónimo 307, ciclo completo, validación server, más 14/14 suite). Lecciones: PPR puede dejar montado el form de la página anterior (los testes usan `:visible`); AUTH_URL de .env.local mandó redirects a :3000 en sondas de otros puertos; 3 servers + chromium = OOM (137) que fingía "crash" de rutas.
 - [ ] T3.4 Cierre de fase: cobertura, limpieza, doc de decisiones local
 
 ## Fase 4 — Dashboard (hoja de ruta)

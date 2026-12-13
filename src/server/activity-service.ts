@@ -8,8 +8,6 @@ import {
   isValidStatusTransition,
   updateActivitySchema,
   type ActivityStatus,
-  type CreateActivityInput,
-  type UpdateActivityInput,
 } from "@/lib/validations/activity";
 
 // Servicio de actividades (Fase 3). RN-01/RN-15: CADA operación recibe el
@@ -62,12 +60,20 @@ async function categoryBySlug(slug: string) {
   return cat ?? null;
 }
 
+/** Catálogo para los selects de la UI (tabla seed, D-12). */
+export async function listCategories() {
+  return getDb()
+    .select({ slug: categories.slug, name: categories.name })
+    .from(categories)
+    .orderBy(categories.name);
+}
+
 // INSERT/UPDATE ... RETURNING solo admite columnas de activities (los campos
 // de categories se obtienen al releer la vista con el join).
 
 export async function createActivity(
   userId: string,
-  input: CreateActivityInput,
+  input: unknown, // se valida acá (safeParse); el tipo de llegada es laxo a propósito
 ): Promise<ServiceResult<ActivityView>> {
   const parsed = createActivitySchema.safeParse(input);
   if (!parsed.success) {
@@ -124,7 +130,8 @@ export async function getActivity(
 export async function updateActivity(
   userId: string,
   id: string,
-  input: UpdateActivityInput,
+  // todo string (sin literales): la validación fina la hace Zod abajo
+  input: { name?: string; description?: string; categorySlug?: string },
 ): Promise<ServiceResult<ActivityView>> {
   const parsed = updateActivitySchema.safeParse(input);
   if (!parsed.success) {

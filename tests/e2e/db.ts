@@ -44,6 +44,28 @@ export async function closeE2eDb(): Promise<void> {
 
 export const E2E_PASSWORD = "e2ePassSeguro1";
 
+/** Usuario de test con password (hash argon2id) listo para loguear. */
+export async function createTestUser(
+  email: string,
+  password = E2E_PASSWORD,
+): Promise<void> {
+  const argon2 = await import("@node-rs/argon2");
+  const hash = await argon2.hash(password, {
+    algorithm: 2,
+    memoryCost: 19456,
+    timeCost: 2,
+    parallelism: 1,
+  });
+  await db().query(
+    "INSERT INTO users (email, password_hash, name) VALUES ($1, $2, $3)",
+    [email, hash, "E2E Tester"],
+  );
+}
+
+export async function deleteTestUser(email: string): Promise<void> {
+  await db().query("DELETE FROM users WHERE email = $1", [email]);
+}
+
 /**
  * Crea un token de reset válido directamente en BD (devuelve el crudo, como lo
  * haría el email). Evita depender de Resend en el e2e; el envío y el servicio
