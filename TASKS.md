@@ -120,7 +120,28 @@ Las referencias RF-xx / RN-xx / RNF-xx / HU-xx apuntan a los documentos de `docs
   - Criterio (D-18): orden con antigüedades/estados mixtos y badge "sin sesiones"; orden con sesiones → F5.
   - **Hecho**: `seedDashboardActivities` (30/10/1 días + una pausada de 40 que no debe verse) + 2 specs (anónimo 307; orden, chips por umbral, 3 badges). Suite total: **16/16 e2e**, 72 vitest, typecheck 0.
 
-## Fase 5 — Temporizador y sesiones (hoja de ruta; fase crítica)
+## Fase 5 — Temporizador y sesiones (desglosada 2026-12-13; la crítica)
+
+- [x] T5.1 Esquema `sessions` + `focus_intervals`
+  - Criterio: migración aplicada; integración: violaciones de ambos índices únicos, cascade activity→sessions→intervals, completed no bloquea nueva sesión.
+  - **Hecho 2026-12-13**: migración 0005 aplicada a Neon. Invariantes como índices parciales únicos: `sessions_one_open_per_user` (RN-11: running|interrupted bloquean, completed libera) y `focus_intervals_one_open_per_session` (pausa=reanuda sin estados extra). id de sesión sin default (D-11), `pomodoro_config` jsonb (M-01), cascadas D-08 verificadas por test. 5 integración nuevas (77/78 suite).
+  - Componentes: `sessions` (id uuid **generado por el cliente**, PK = idempotencia D-11; userId/activityId FK cascade; `mode` pomodoro|custom; `status` running|interrupted|completed (D-17: sin estado discarded — se BORRA); startedAt/endedAt; comment; pomodoroConfig jsonb snapshot; índices: **único parcial "una sesión abierta por usuario"** `(user_id) WHERE status IN (running,interrupted)` — RN-11 como invariante de BD; `(activity_id, started_at)`); `focus_intervals` (sessionId FK cascade, startedAt, endedAt nullabierto = en curso; **único parcial un intervalo abierto por sesión**; sin filas de pausa/descanso — son huecos, RN-D5).
+  - Criterio: migración aplicada; integración: violaciones de ambos índices únicos, cascade activity→sessions→intervals, completed no bloquea nueva sesión.
+- [ ] T5.2 Núcleo puro de tiempo/reconciliación (`src/lib/session-time.ts`)
+  - Funciones puras con reloj inyectado: `effectiveMs(intervals, now)`, `reconcileOpenInterval(open, now, toleranceMs)` → `{kind:"close"}` si brecha ≤ tolerancia | `{kind:"interrupt", countedMs}`; transiciones de la máquina de sesión (start/pause/resume/break/finish) como reducer.
+  - Criterio: **100% de ramas** (política de testing-strategy; la zona de mayor riesgo): cortes, suspensiones, brechas límite, 0 efectivo, doble cierre.
+- [ ] T5.3 `SessionService` (BD + reglas)
+  - Operaciones del domain-model: `startSession` (rechaza si hay abierta/interrumpida; actividad debe ser `active`; paused → requiere reactivación explícita UI → 409 semántico), `pause/resume/breakStart`, `finish(comment)` (cierra intervalo, si efectivo=0 → **no guarda y avisa**, D-07; si >0 → completed), `reconcile()` (al montar: aplica T5.2), `resolveInterrupted(confirmedMinutes, comment|"discard")` (descartar = DELETE sin rastro, D-17), `editSessionComment/deleteSession` (recalculan derivados por construcción).
+  - Criterio: integración contra Neon (invariante RN-11 con dos llamadas concurrentes reales, idempotencia por uuid, reglas 9–13).
+- [ ] T5.4 Componente temporizador (client)
+  - Máquina de fases Pomodoro (focus→corta→…→larga por ciclo, defaults 25/5/15/4 configurables) + modo custom (duración definida, sin ciclos; finalización manual); display por `setInterval` PERO la verdad = timestamps enviados al servidor (RNF-15); snapshot de contexto en localStorage solo como acelerador de UX; reintentos de red idempotentes; `visibilitychange` re-sincroniza.
+  - Criterio: unit del reducer de fases con reloj fake; e2e con `page.clock`.
+- [ ] T5.5 Integración UI rutas
+  - CTA "Trabajar ahora" en `/dashboard` y `/activities` → picker/sesión activa persistente; cierre con comentario (RF-27); banner "sesión interrumpida, resolvé" en toda página protegida (RN-11/D-28).
+- [ ] T5.6 e2e del corazón
+  - Escenarios: Pomodoro con 2 ciclos → 1 sesión con 2 intervalos + comentario (RF-28); **cierre de pestaña a mitad de foco y reapertura** (≤5min continúa; >5min interrupted→confirmar→completed o descartada); doble submit → 1 sesión; segunda pestaña intenta iniciar → sesión existente mostrada; tiempo de pausa/descanso no computa (se verifica en BD).
+- [ ] T5.7 Dashboard v2 con sesiones (cierra D-18)
+  - `getDashboardActivities` pasa a `COALESCE(MAX(ended_at de intervals de sesiones completed), created_at)` + `totalMs` reales + `lastSessionAt`; e2e de orden con sesiones de distintas antigüedades; unit del derivado.
 
 - [ ] T5.1 Esquema `session`/`focus_interval` con índice único parcial de sesión abierta. (RF-24, RN-11)
 - [ ] T5.2 `SessionService`: start/pause/resume/break/finish/reconcile/resolve con tests de reloj. (RF-19..23, RF-27, RN-D1/D5)
