@@ -26,9 +26,15 @@ export async function AccountContent() {
       <div className="flex gap-3">
         <Link
           href="/activities"
-          className="flex-1 rounded-full bg-black px-5 py-2.5 text-center text-sm font-medium text-white transition-colors hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+          className="flex-1 rounded-full border border-black/15 px-5 py-2.5 text-center text-sm font-medium transition-colors hover:bg-black/5 dark:border-white/15 dark:hover:bg-white/10"
         >
           Mis actividades
+        </Link>
+        <Link
+          href="/dashboard"
+          className="flex-1 rounded-full bg-black px-5 py-2.5 text-center text-sm font-medium text-white transition-colors hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+        >
+          Panel
         </Link>
         <form action={logoutAction}>
           <button
