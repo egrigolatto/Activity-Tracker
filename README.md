@@ -2,7 +2,7 @@
 
 Aplicación web para gestionar y hacer seguimiento de actividades personales (proyectos, cursos, aprendizaje), con el foco puesto en la **continuidad**: saber cuánto hace que no trabajas en cada cosa, retomar desde tu último punto y registrar sesiones de concentración con temporizador.
 
-🌐 **Demo**: https://activity-tracker-delta-sand.vercel.app (Fase 2 — autenticación)
+🌐 **Demo**: https://activity-tracker-delta-sand.vercel.app (Fases 1–3 — auth + actividades)
 
 ## Características
 
@@ -66,8 +66,8 @@ Reglas que definen el diseño: el tiempo efectivo es la suma de intervalos de co
 - ✅ **Fase 0** Documentación y decisiones de producto
 - ✅ **Fase 1** Bootstrap (Next 16 + Neon + Auth.js + CI + Vercel)
 - ✅ **Fase 2** Autenticación (registro, login, Google, reset, revocación, rate limits, e2e)
-- 🔜 **Fase 3** Gestión de actividades (CRUD, categorías, estados, borrado en cascada)
-- **Fase 4** Dashboard · **Fase 5** Temporizador y sesiones · **Fase 6** Detalle e historial · **Fase 7** Endurecimiento y lanzamiento
+- ✅ **Fase 3** Gestión de actividades (CRUD, categorías, estados, borrado en cascada)
+- 🔜 **Fase 4** Dashboard · **Fase 5** Temporizador y sesiones · **Fase 6** Detalle e historial · **Fase 7** Endurecimiento y lanzamiento
 
 ## Licencia
 

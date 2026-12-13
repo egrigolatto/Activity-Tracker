@@ -1,7 +1,7 @@
 # Plan de tareas — Activity Tracker
 
-> Última actualización: 2026-12-12
-> Estado general: **Fase 3 en curso** (T3.1 ✅ — siguiente T3.2). Fases 0–2 completadas y validadas en producción.
+> Última actualización: 2026-12-13
+> Estado general: **Fases 0–3 completadas** — próxima: Fase 4 (dashboard, desglosar al iniciar)
 
 ## Definición de terminado (por tarea)
 
@@ -105,7 +105,8 @@ Las referencias RF-xx / RN-xx / RNF-xx / HU-xx apuntan a los documentos de `docs
   - Componentes: `/activities` (PPR protegida, lista del usuario), alta/edición (modal o página), cambio de estado, borrado con confirmación (RF-07…RF-10).
   - Criterio: e2e CRUD completo (crear DocuMind → editar → pausar → borrar).
   - **Hecho 2026-12-13**: páginas `/activities` (shell + Suspense, D-28), `/activities/new` y `/activities/[id]/edit` (esta `instant=false`: resolver `params` dentro de Suspense con navegación SPA dejaba el form montado-oculto — hallazgo documentado); acciones server dueño-céntricas (`requireUserId` en cada action); `ActivityForm` reutilizado, `StatusButtons` (form+bind por transición permitida), `DeleteButton` en dos pasos con texto de sesiones (sessionCount listo para F5), etiquetas ES en `src/lib/labels.ts`, home reemplazada por landing con CTAs, link a actividades desde `/account`. E2E nuevo (4 specs: anónimo 307, ciclo completo, validación server, más 14/14 suite). Lecciones: PPR puede dejar montado el form de la página anterior (los testes usan `:visible`); AUTH_URL de .env.local mandó redirects a :3000 en sondas de otros puertos; 3 servers + chromium = OOM (137) que fingía "crash" de rutas.
-- [ ] T3.4 Cierre de fase: cobertura, limpieza, doc de decisiones local
+- [x] T3.4 Cierre de fase: cobertura, limpieza, doc de decisiones local
+  - **Hecho 2026-12-13**: auditoría RF-07…RF-12 con trazas (list/get y categories anotadas en código); removidos los 5 svgs huérfanos del template; README (roadmap + demo) actualizado; suite final: 65/66 vitest, 14/14 e2e, CI en verde por cada commit.
 
 ## Fase 4 — Dashboard (hoja de ruta)
 

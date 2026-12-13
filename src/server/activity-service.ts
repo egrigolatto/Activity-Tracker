@@ -105,6 +105,7 @@ export async function createActivity(
   return { ok: true, data: view };
 }
 
+/** Lista de las propias del usuario (RF-08). */
 export async function listActivities(userId: string): Promise<ActivityView[]> {
   return getDb()
     .select(selectShape)

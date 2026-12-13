@@ -126,7 +126,7 @@ export const accounts = pgTable(
   ],
 );
 
-// categories — tabla seed compartida (D-12). Predefinidas en el MVP; la
+// categories — tabla seed compartida (D-12, RF-12). Predefinidas en el MVP; la
 // estructura habilita categorías por usuario post-MVP sin migrar datos.
 export const categories = pgTable(
   "categories",
