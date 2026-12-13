@@ -16,6 +16,7 @@
     "test:e2e:ui": "playwright test --ui",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "db:seed": "node src/db/seed.mjs",
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {

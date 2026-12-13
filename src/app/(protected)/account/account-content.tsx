@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getCurrentUser } from "@/server/authz";
 import { logoutAction } from "./actions";
 import { SessionExpiredRedirect } from "./session-expired-redirect";
@@ -22,14 +23,22 @@ export async function AccountContent() {
           </>
         )}
       </dl>
-      <form action={logoutAction}>
-        <button
-          type="submit"
-          className="w-full rounded-full border border-black/15 px-5 py-2.5 text-sm font-medium transition-colors hover:bg-black/5 dark:border-white/15 dark:hover:bg-white/10"
+      <div className="flex gap-3">
+        <Link
+          href="/activities"
+          className="flex-1 rounded-full bg-black px-5 py-2.5 text-center text-sm font-medium text-white transition-colors hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
         >
-          Cerrar sesión
-        </button>
-      </form>
+          Mis actividades
+        </Link>
+        <form action={logoutAction}>
+          <button
+            type="submit"
+            className="rounded-full border border-black/15 px-5 py-2.5 text-sm font-medium transition-colors hover:bg-black/5 dark:border-white/15 dark:hover:bg-white/10"
+          >
+            Cerrar sesión
+          </button>
+        </form>
+      </div>
     </>
   );
 }
