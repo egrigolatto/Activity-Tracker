@@ -18,5 +18,13 @@ export default defineConfig({
     include: ["tests/**/*.test.{ts,tsx}"],
     globals: false,
     setupFiles: [fileURLToPath(new URL("./vitest.setup.ts", import.meta.url))],
+    coverage: {
+      provider: "v8",
+      include: ["src/**"],
+      // Política de testing-strategy.md: el núcleo temporal exige el 100 %.
+      thresholds: {
+        "src/lib/session-time.ts": { branches: 100 },
+      },
+    },
   },
 });
