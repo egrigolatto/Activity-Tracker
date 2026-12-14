@@ -7,6 +7,7 @@ export const PROTECTED_PREFIXES = [
   "/account",
   "/dashboard",
   "/activities",
+  "/timer",
 ] as const;
 
 export type RouteKind = "auth" | "protected" | "public";

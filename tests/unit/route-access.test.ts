@@ -11,6 +11,7 @@ describe("routeKind (RF-06)", () => {
     expect(routeKind("/register")).toBe("auth");
     expect(routeKind("/account")).toBe("protected");
     expect(routeKind("/activities/123")).toBe("protected");
+    expect(routeKind("/timer/some-uuid")).toBe("protected");
     expect(routeKind("/dashboard")).toBe("protected");
     expect(routeKind("/")).toBe("public");
     expect(routeKind("/api/auth/session")).toBe("public");
