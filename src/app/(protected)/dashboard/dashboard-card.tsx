@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { DashboardActivity } from "@/server/dashboard";
 import type { InactivityLevel } from "@/lib/inactivity";
 
@@ -82,6 +83,14 @@ export function DashboardCard({
           </dd>
         </div>
       </dl>
+      <div>
+        <Link
+          href={`/timer/${item.id}`}
+          className="inline-block rounded-full bg-black px-4 py-1.5 text-xs font-medium text-white transition-colors hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+        >
+          ▶ Trabajar ahora
+        </Link>
+      </div>
     </li>
   );
 }

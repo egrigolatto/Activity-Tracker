@@ -2,13 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { inArray, sql } from "drizzle-orm";
 import { closeDb, getDb } from "@/db";
-import {
-  activities,
-  categories,
-  focusIntervals,
-  sessions,
-  users,
-} from "@/db/schema";
+import { activities, focusIntervals, sessions, users } from "@/db/schema";
 import { createActivity } from "@/server/activity-service";
 import {
   finishSession,
@@ -43,10 +37,6 @@ beforeAll(async () => {
     .returning({ id: users.id });
   userId = u.id;
   otherUserId = o.id;
-  const [cat] = await getDb()
-    .select({ id: categories.id })
-    .from(categories)
-    .where(sql`${categories.slug} = 'proyecto'`);
   const made = await createActivity(userId, {
     name: "SessionHost",
     categorySlug: "proyecto",

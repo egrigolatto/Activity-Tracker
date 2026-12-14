@@ -28,6 +28,12 @@ export function ActivityCard({ activity }: { activity: ActivityView }) {
       )}
       <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-black/5 pt-3 dark:border-white/5">
         <Link
+          href={`/timer/${activity.id}`}
+          className="rounded-full bg-black px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+        >
+          ▶ Trabajar
+        </Link>
+        <Link
           href={`/activities/${activity.id}/edit`}
           className="rounded-full border border-black/15 px-3 py-1 text-xs font-medium transition-colors hover:bg-black/5 dark:border-white/15 dark:hover:bg-white/10"
         >

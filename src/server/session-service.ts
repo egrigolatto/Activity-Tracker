@@ -10,24 +10,13 @@ import {
   reconcileOpenInterval,
   type IntervalView,
 } from "@/lib/session-time";
+import { POMODORO_DEFAULTS, type PomodoroConfig } from "@/lib/pomodoro-config";
 
 // Motor de sesiones (Fase 5). Reglas: RN-07..13, D-05/D-07/D-11/D-17.
 // Todo el cálculo temporal delega en session-time (puro, 100 % ramas); acá se
 // persisten SUS decisiones. El userId entra en cada WHERE (RNF-02/RN-15).
 
-export type PomodoroConfig = {
-  focusMin: number;
-  shortMin: number;
-  longMin: number;
-  cycles: number;
-};
-
-export const POMODORO_DEFAULTS: PomodoroConfig = {
-  focusMin: 25,
-  shortMin: 5,
-  longMin: 15,
-  cycles: 4,
-};
+export { POMODORO_DEFAULTS, type PomodoroConfig };
 
 const startSchema = z.object({
   id: z.string().uuid("id de sesión inválido."),

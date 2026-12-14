@@ -4,7 +4,6 @@ import {
   nextPhase,
   phaseDurationMs,
   remainingMs,
-  type MachineState,
   type TimerSnapshot,
 } from "@/lib/pomodoro-machine";
 import type { PomodoroConfig } from "@/server/session-service";

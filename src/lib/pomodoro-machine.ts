@@ -3,7 +3,7 @@
 // tiempo work la tiene el servidor (session-time + sessions). Defaults D-13
 // de config 25/5/15/4; todo configurable (source-brief §3.5).
 
-import type { PomodoroConfig } from "@/server/session-service";
+import type { PomodoroConfig } from "@/lib/pomodoro-config";
 
 export type Phase = "focus" | "short" | "long";
 
