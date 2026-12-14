@@ -139,7 +139,7 @@ Las referencias RF-xx / RN-xx / RNF-xx / HU-xx apuntan a los documentos de `docs
   - Criterio: unit del reducer de fases con reloj fake; e2e con `page.clock`.
   - **Hecho 2026-12-13** (commits T5.4a/b): `pomodoro-machine.ts` puro (7 unit) + `/timer/[activityId]` con acciones server por evento, banner de interrumpida y resolve UI. Nota: la reconciliación usa `last_seen_at` (keepalive 45 s, nueva columna 0006) — **una recarga no parte el foco**; solo la ausencia > tolerancia marca interrupted.
 - [x] T5.5 Integración UI rutas
-  - **Hecho 2026-12-13**: CTA "▶ Trabajar ahora" (dashboard) y "▶ Trabajar" (cards actividades); layout protegido con `OpenSessionBanner` (running verde / interrupted ámbar) tras `<Suspense>` (D-28); RN-11: navegar a otra actividad con corrida activa redirige a la corrida.
+  - **Hecho 2026-12-13**: CTA "▶ Trabajar ahora" (dashboard) y "▶ Trabajar" (cards actividades); layout protegido con `OpenSessionBanner` (running verde / interrupted ámbar) tras `<Suspense>` (D-28); RN-11: navegar a otra actividad con corrida activa redirige a la corrida. Hotfix post-deploy: `/timer` faltaba en `PROTECTED_PREFIXES` **y** en `config.matcher` del proxy (la clasificación sin matcher no se ejecuta → anónimo recibía 200); agregados ambos + unit que verifica la sincronía matcher↔prefijos.
 - [x] T5.6 e2e del corazón
   - **Hecho 2026-12-13** (timer.spec.ts, 4 casos): recarga a mitad de foco → misma corrida/intervalo intacto; doble clic Iniciar → 1 sesión; 2ª pestaña → ve corrida existente sin duplicar; ausencia larga (backdate last_seen+intervalo) → interrupted + banner ámbar → confirmar minutos → completed, y descarte → DELETE (D-17). Suite completa 20/20 e2e + 104/105 vitest.
 - [x] T5.7 Dashboard v2 con sesiones (cierra D-18)
