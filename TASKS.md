@@ -130,26 +130,20 @@ Las referencias RF-xx / RN-xx / RNF-xx / HU-xx apuntan a los documentos de `docs
 - [x] T5.2 Núcleo puro de tiempo/reconciliación (`src/lib/session-time.ts`)
   - Funciones puras con reloj inyectado: `effectiveMs(intervals, now)`, `reconcileOpenInterval(open, now, toleranceMs)` → `{kind:"close"}` si brecha ≤ tolerancia | `{kind:"interrupt", countedMs}`; la máquina de fases del Pomodoro (reducer) se implementa como módulo puro en T5.4 junto a su UI.
   - Criterio: **100% de ramas** (política de testing-strategy; la zona de mayor riesgo): cortes, suspensiones, brechas límite, 0 efectivo, doble cierre.
-  - **Hecho 2026-12-13**: `effectiveMs` (suma con clamp anti-skew), `reconcileOpenInterval` (≤ tolerancia → close en now; > → interrupt con crédito topado a la tolerancia; límite inclusivo), `finalizeSession` (cierra abierto en max(start, now); `saveable = total>0` centraliza D-07/RN-10). 12 unit con reloj fijo; **coverage 100 % ramas/statements** y umbral por archivo fijado en vitest.config (falla CI si baja) + script `test:coverage`.
+  - **Hecho 2026-12-13**: `effectiveMs` (suma con clamp anti-skew), `reconcileOpenInterval(lastAlive, now, tolerancia)` (≤ tolerancia → **continue**: una recarga no parte el foco; > → interrupt con crédito topado a la tolerancia; límite inclusivo; `lastAlive` = max(inicio del intervalo, keepalive `last_seen_at`), ver D-05 actualizado), `finalizeSession` (cierra abierto en max(start, now); `saveable = total>0` centraliza D-07/RN-10). Unit con reloj fijo y **coverage 100 % ramas/statements** — umbral por archivo fijado en vitest.config (falla CI si baja) + script `test:coverage`.
 - [x] T5.3 `SessionService` (BD + reglas)
   - Criterio: integración contra Neon (invariante RN-11 con dos llamadas concurrentes reales, idempotencia por uuid, reglas 9–13).
   - **Hecho 2026-12-13**: `startSession` (actividad propia+active RF-26, tx sesión+intervalo, dup→`session_open_exists`), `pause/resume` (pausa=descanso=hueco RN-D5; resume idempotente), `finishSession` (delegando en `finalizeSession`; 0 efectivo → DELETE total D-07/RN-10 verificado sin huérfanos), `getOpenSession`, `reconcileOpenSession` (política D-05 vía session-time), `resolveInterruptedSession` (save con minutos confirmados ajustando el último intervalo / discard = DELETE D-17). Zod en inputs, reloj inyectado en todo. 6 integración incluyendo **dos starts concurrentes reales** (Promise.all → gana uno por índice único). 95/96 suite, typecheck 0, build ✓.
-- [ ] T5.4 Componente temporizador (client)
+- [x] T5.4 Componente temporizador (client)
   - Máquina de fases Pomodoro (focus→corta→…→larga por ciclo, defaults 25/5/15/4 configurables) + modo custom (duración definida, sin ciclos; finalización manual); display por `setInterval` PERO la verdad = timestamps enviados al servidor (RNF-15); snapshot de contexto en localStorage solo como acelerador de UX; reintentos de red idempotentes; `visibilitychange` re-sincroniza.
   - Criterio: unit del reducer de fases con reloj fake; e2e con `page.clock`.
-- [ ] T5.5 Integración UI rutas
-  - CTA "Trabajar ahora" en `/dashboard` y `/activities` → picker/sesión activa persistente; cierre con comentario (RF-27); banner "sesión interrumpida, resolvé" en toda página protegida (RN-11/D-28).
-- [ ] T5.6 e2e del corazón
-  - Escenarios: Pomodoro con 2 ciclos → 1 sesión con 2 intervalos + comentario (RF-28); **cierre de pestaña a mitad de foco y reapertura** (≤5min continúa; >5min interrupted→confirmar→completed o descartada); doble submit → 1 sesión; segunda pestaña intenta iniciar → sesión existente mostrada; tiempo de pausa/descanso no computa (se verifica en BD).
-- [ ] T5.7 Dashboard v2 con sesiones (cierra D-18)
-  - `getDashboardActivities` pasa a `COALESCE(MAX(ended_at de intervals de sesiones completed), created_at)` + `totalMs` reales + `lastSessionAt`; e2e de orden con sesiones de distintas antigüedades; unit del derivado.
-
-- [ ] T5.1 Esquema `session`/`focus_interval` con índice único parcial de sesión abierta. (RF-24, RN-11)
-- [ ] T5.2 `SessionService`: start/pause/resume/break/finish/reconcile/resolve con tests de reloj. (RF-19..23, RF-27, RN-D1/D5)
-- [ ] T5.3 Componente temporizador (Pomodoro + personalizado) con snapshot local y reconciliación al montar. (RF-18, RF-20, RNF-15)
-- [ ] T5.4 Endpoint de eventos idempotente (uuid) + guardado con comentario. (RF-25, RF-27)
-- [ ] T5.5 Reglas de acceso por estado de actividad (paused ofrece reactivar). (RF-26)
-- [ ] T5.6 Tests: 100 % ramas `lib/session`; e2e cierre de pestaña, doble submit, sesión única, Pomodoro completo → 1 `Session` con N intervalos (RF-28) y dashboard con sesiones de varias antigüedades (D-18).
+  - **Hecho 2026-12-13** (commits T5.4a/b): `pomodoro-machine.ts` puro (7 unit) + `/timer/[activityId]` con acciones server por evento, banner de interrumpida y resolve UI. Nota: la reconciliación usa `last_seen_at` (keepalive 45 s, nueva columna 0006) — **una recarga no parte el foco**; solo la ausencia > tolerancia marca interrupted.
+- [x] T5.5 Integración UI rutas
+  - **Hecho 2026-12-13**: CTA "▶ Trabajar ahora" (dashboard) y "▶ Trabajar" (cards actividades); layout protegido con `OpenSessionBanner` (running verde / interrupted ámbar) tras `<Suspense>` (D-28); RN-11: navegar a otra actividad con corrida activa redirige a la corrida.
+- [x] T5.6 e2e del corazón
+  - **Hecho 2026-12-13** (timer.spec.ts, 4 casos): recarga a mitad de foco → misma corrida/intervalo intacto; doble clic Iniciar → 1 sesión; 2ª pestaña → ve corrida existente sin duplicar; ausencia larga (backdate last_seen+intervalo) → interrupted + banner ámbar → confirmar minutos → completed, y descarte → DELETE (D-17). Suite completa 20/20 e2e + 104/105 vitest.
+- [x] T5.7 Dashboard v2 con sesiones (cierra D-18)
+  - **Hecho 2026-12-13**: `getDashboardActivities` = única consulta agregada con LATERAL sobre `focus_intervals` de sesiones `completed` (COALESCE(última sesión, created_at) para orden, totalMs real, sessionCount); corrida `running` no cuenta (RN-09) verificado en integración. Nuevos campos en card: última sesión / tiempo total reales; badge `sin-sesiones` sigue para actividades vírgenes.
 
 ## Fase 6 — Detalle, historial y derivados (hoja de ruta)
 

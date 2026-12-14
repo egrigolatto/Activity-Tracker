@@ -158,6 +158,7 @@ export async function startSession(
           mode: parsed.data.mode,
           status: "running",
           startedAt: now,
+          lastSeenAt: now,
           pomodoroConfig:
             parsed.data.mode === "pomodoro"
               ? (parsed.data.config ?? POMODORO_DEFAULTS)
@@ -232,6 +233,7 @@ export async function resumeFocusing(
       if (!isUniqueViolation(e)) throw e; // ya había uno abierto: idempotente
     }
   }
+  await touchLastSeen(userId, sessionId, now);
   return { ok: true, data: await loadView(row) };
 }
 
@@ -271,11 +273,24 @@ export async function reconcileOpenSession(
   const openInterval = open.intervals.find((i) => i.endedAt === null);
   if (!openInterval) return { ok: true, data: open, reconciled: false };
 
-  const outcome = reconcileOpenInterval(
-    openInterval.startedAt,
-    now,
-    toleranceMs,
+  // señal de vida = max(inicio del intervalo abierto, último keepalive)
+  const [meta] = await getDb()
+    .select({ ls: sessions.lastSeenAt })
+    .from(sessions)
+    .where(eq(sessions.id, open.id))
+    .limit(1);
+  const lastAlive = new Date(
+    Math.max(
+      openInterval.startedAt.getTime(),
+      meta?.ls?.getTime() ?? openInterval.startedAt.getTime(),
+    ),
   );
+  const outcome = reconcileOpenInterval(lastAlive, now, toleranceMs);
+  if (outcome.kind === "continue") {
+    // una recarga no parte el foco: sigue corriendo, solo renovamos la señal
+    await touchLastSeen(userId, open.id, now);
+    return { ok: true, data: open, reconciled: false };
+  }
   await getDb()
     .update(focusIntervals)
     .set({ endedAt: outcome.closedAt })
@@ -285,14 +300,24 @@ export async function reconcileOpenSession(
         isNull(focusIntervals.endedAt),
       ),
     );
-  if (outcome.kind === "interrupt") {
-    await getDb()
-      .update(sessions)
-      .set({ status: "interrupted" })
-      .where(eq(sessions.id, open.id));
-  }
+  await getDb()
+    .update(sessions)
+    .set({ status: "interrupted", lastSeenAt: now })
+    .where(eq(sessions.id, open.id));
   const row = await findOwned(userId, open.id);
   return { ok: true, data: await loadView(row!), reconciled: true };
+}
+
+/** Keepalive del navegador mientras hay corrida running (~45 s). */
+export async function touchLastSeen(
+  userId: string,
+  sessionId: string,
+  now: Date = new Date(),
+): Promise<void> {
+  await getDb()
+    .update(sessions)
+    .set({ lastSeenAt: now })
+    .where(and(eq(sessions.id, sessionId), eq(sessions.userId, userId)));
 }
 
 /**
@@ -344,9 +369,12 @@ export async function finishSession(
   return { ok: true, saved: true, data: await loadView(fresh!) };
 }
 
-async function getIntervals(sessionId: string): Promise<IntervalView[]> {
+type IntervalRow = IntervalView & { id: string };
+
+async function getIntervals(sessionId: string): Promise<IntervalRow[]> {
   return getDb()
     .select({
+      id: focusIntervals.id,
       startedAt: focusIntervals.startedAt,
       endedAt: focusIntervals.endedAt,
     })
@@ -391,7 +419,7 @@ export async function resolveInterruptedSession(
       finalIntervals = intervals.map((i, idx) =>
         idx === lastIdx
           ? {
-              startedAt: i.startedAt,
+              ...i,
               endedAt: new Date((i.endedAt ?? i.startedAt).getTime() + delta),
             }
           : i,
@@ -404,24 +432,19 @@ export async function resolveInterruptedSession(
   }
 
   await getDb().transaction(async (tx) => {
-    // persistir el ajuste sobre el último intervalo cerrado
-    const last = finalIntervals[finalIntervals.length - 1];
+    // persistir el ajuste sobre el último intervalo (por PK: determinista)
+    const last = finalIntervals[finalIntervals.length - 1] as
+      IntervalRow | undefined;
     const original = intervals[intervals.length - 1];
     if (
-      last &&
-      original &&
-      last.endedAt &&
-      original.endedAt &&
+      last?.endedAt &&
+      original?.endedAt &&
       last.endedAt.getTime() !== original.endedAt.getTime()
     ) {
-      await tx.execute(
-        sql`UPDATE focus_intervals SET ended_at = ${last.endedAt}
-            WHERE id = (
-              SELECT id FROM focus_intervals
-              WHERE session_id = ${row.id} AND ended_at = ${original.endedAt}
-              ORDER BY started_at DESC LIMIT 1
-            )`,
-      );
+      await tx
+        .update(focusIntervals)
+        .set({ endedAt: last.endedAt })
+        .where(eq(focusIntervals.id, last.id));
     }
     await tx
       .update(sessions)

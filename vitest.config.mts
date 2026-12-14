@@ -17,6 +17,10 @@ export default defineConfig({
     environment: "node",
     include: ["tests/**/*.test.{ts,tsx}"],
     globals: false,
+    // Los integration tests usan Neon real (pooler us-east-1): cada round-trip
+    // ~300-600 ms; un caso con tx+relectura pasa cómodo de 5 s sin culparlos.
+    testTimeout: 25_000,
+    hookTimeout: 25_000,
     setupFiles: [fileURLToPath(new URL("./vitest.setup.ts", import.meta.url))],
     coverage: {
       provider: "v8",

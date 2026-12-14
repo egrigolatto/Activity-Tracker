@@ -47,31 +47,31 @@ describe("effectiveMs (RN-07/08/13, RN-D5)", () => {
 });
 
 describe("reconcileOpenInterval (D-05, RN-D7)", () => {
-  it("brecha ≤ tolerancia → close en now, sigue running", () => {
-    const open = min(-3); // hace 3 min
-    const r = reconcileOpenInterval(open, base);
-    expect(r.kind).toBe("close");
-    expect(r.closedAt).toEqual(base);
-    expect(r.countedMs).toBe(3 * 60_000);
+  it("brecha ≤ tolerancia → continue (una recarga no parte el foco)", () => {
+    const lastAlive = min(-3); // volvió a los 3 min
+    const r = reconcileOpenInterval(lastAlive, base);
+    expect(r.kind).toBe("continue");
+    if (r.kind === "continue") return;
+    expect.unreachable();
   });
 
-  it("brecha exactamente en el límite → close (cota inclusiva)", () => {
-    const r = reconcileOpenInterval(min(-5), base, DEFAULT_TOLERANCE_MS);
-    expect(r.kind).toBe("close");
+  it("brecha exactamente en el límite → continue (cota inclusiva)", () => {
+    expect(
+      reconcileOpenInterval(min(-5), base, DEFAULT_TOLERANCE_MS).kind,
+    ).toBe("continue");
   });
 
-  it("brecha > tolerancia → interrupt: solo se crédita la tolerancia", () => {
-    const open = min(-120); // 2 h sin el navegador
-    const r = reconcileOpenInterval(open, base);
+  it("brecha > tolerancia → interrupt: crédito topado a lastAlive+tolerancia", () => {
+    const lastAlive = min(-120); // 2 h sin señal de vida
+    const r = reconcileOpenInterval(lastAlive, base);
     expect(r.kind).toBe("interrupt");
+    if (r.kind !== "interrupt") throw new Error("esperado interrupt");
     expect(r.countedMs).toBe(DEFAULT_TOLERANCE_MS);
-    expect(r.closedAt).toEqual(min(-115)); // open + 5 min de crédito
+    expect(r.closedAt).toEqual(min(-115)); // lastAlive + 5 min
   });
 
-  it("now anterior al open (reloj loco) → gap 0, close inocuo", () => {
-    const r = reconcileOpenInterval(min(10), base);
-    expect(r.kind).toBe("close");
-    expect(r.countedMs).toBe(0);
+  it("now anterior a lastAlive (reloj loco) → continue inocuo", () => {
+    expect(reconcileOpenInterval(min(10), base).kind).toBe("continue");
   });
 });
 

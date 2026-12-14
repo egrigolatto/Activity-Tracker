@@ -148,7 +148,28 @@ describe.skipIf(!hasDb)("session-service", () => {
     expect(ivs).toHaveLength(0); // borrado en cascada, sin huérfanos
   });
 
+  it("reconcile: recarga breve → CONTINUA con el foco intacto (D-05)", async () => {
+    await getDb()
+      .delete(sessions)
+      .where(sql`${sessions.userId} = ${userId}`);
+    const id = randomUUID();
+    await startSession(userId, { id, activityId, mode: "custom" }, at(0));
+    const r = await reconcileOpenSession(userId, at(2)); // volvió a los 2 min
+    expect(r.ok && r.reconciled).toBe(false);
+    expect(r.ok && r.data?.status).toBe("running");
+    const open = await getDb()
+      .select()
+      .from(focusIntervals)
+      .where(
+        sql`${focusIntervals.sessionId} = ${id} AND ${focusIntervals.endedAt} IS NULL`,
+      );
+    expect(open).toHaveLength(1); // NO se cerró: la recarga no parte la fase
+  });
+
   it("reconcile: brecha larga → interrupted con crédito ≤ tolerancia", async () => {
+    await getDb()
+      .delete(sessions)
+      .where(sql`${sessions.userId} = ${userId}`);
     const id = randomUUID();
     await startSession(userId, { id, activityId, mode: "custom" }, at(-120));
     const r = await reconcileOpenSession(userId, at(0));

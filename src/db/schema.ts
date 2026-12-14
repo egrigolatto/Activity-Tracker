@@ -227,6 +227,15 @@ export const sessions = pgTable(
     })
       .notNull()
       .defaultNow(),
+    // Señal de vida del navegador (keepalive cada ~45 s): distingue "recargó
+    // la página" de "desapareció horas" sin necesidad de sincronización
+    // multi-pestaña (D-05/RNF-15; D-15 sigue sin heartbeats cross-tab).
+    lastSeenAt: timestamp("last_seen_at", {
+      mode: "date",
+      withTimezone: true,
+    })
+      .notNull()
+      .defaultNow(),
     endedAt: timestamp("ended_at", { mode: "date", withTimezone: true }),
     comment: text("comment"),
     // Snapshot de duraciones usadas en la corrida (M-01: config por sesión;

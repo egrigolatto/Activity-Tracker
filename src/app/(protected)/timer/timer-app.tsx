@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import type { ActionOutcome, SessionDto } from "./actions";
 import {
   finishTimerAction,
+  keepAliveTimerAction,
   pauseTimerAction,
   reconcileTimerAction,
   resolveInterruptedAction,
@@ -107,29 +108,44 @@ export function TimerApp({
     return () => clearInterval(id);
   }, [ui, ui?.paused]);
 
-  // --- reconciliación al volver a la pestaña (D-05) ---
+  // --- señal de vida al servidor (~45 s): recargas no parten la corrida,
+  // suspensión larga sí la marca interrupted (D-05) ---
+  const activeSessionId = ui?.sessionId ?? null;
+  useEffect(() => {
+    if (!activeSessionId) return;
+    const id = setInterval(
+      () => void keepAliveTimerAction(activeSessionId),
+      45_000,
+    );
+    return () => clearInterval(id);
+  }, [activeSessionId]);
+
+  // --- reconciliación al montar/volver a la pestaña (D-05) ---
+  const uiRef = useRef<UiState | null>(ui);
+  useEffect(() => {
+    uiRef.current = ui;
+  }, [ui]);
   const refresh = useCallback(async () => {
     const r = await reconcileTimerAction();
-    if (!r.ok || !r.data) {
-      if (r.ok) {
-        setUi(null);
-        setInterrupted(null);
-      }
+    if (!r.ok) return;
+    if (!r.data) {
+      setUi(null);
+      setInterrupted(null);
       return;
     }
     if (r.data.status === "interrupted") {
       setInterrupted(r.data);
       setUi(null);
-    } else if (r.data.status === "running" && !ui) {
-      setUi(
-        readSnapshot()?.sessionId === r.data.id
-          ? readSnapshot()!
-          : deriveFromServer(r.data),
-      );
+    } else if (r.data.status === "running" && !uiRef.current) {
+      const snap = readSnapshot();
+      setUi(snap?.sessionId === r.data.id ? snap : deriveFromServer(r.data));
     }
-  }, [ui]);
+  }, []);
 
   useEffect(() => {
+    // diferido: reconcile corre tras el hydration, no como setState síncrono
+    // del effect de montaje (React Compiler) — cubre pestaña-cerrada (D-05)
+    Promise.resolve().then(() => refresh());
     const onVis = () => {
       if (document.visibilityState === "visible") void refresh();
     };
@@ -298,7 +314,10 @@ export function TimerApp({
 
   if (interrupted) {
     return (
-      <div className="rounded-xl border border-yellow-500/40 bg-yellow-50 p-5 dark:bg-yellow-950/30">
+      <div
+        data-testid="interrupted-panel"
+        className="rounded-xl border border-yellow-500/40 bg-yellow-50 p-5 dark:bg-yellow-950/30"
+      >
         <h2 className="font-semibold text-yellow-900 dark:text-yellow-100">
           Sesión interrumpida en «{activity.name}»
         </h2>

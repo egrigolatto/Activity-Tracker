@@ -24,34 +24,37 @@ export function effectiveMs(intervals: IntervalView[], now: Date): number {
   return total;
 }
 
-export type ReconcileOutcome = {
-  kind: "close" | "interrupt";
-  /** momento en que se cierra el intervalo abierto */
-  closedAt: Date;
-  /** ms que se computan del tramo abierto */
-  countedMs: number;
-};
+export type ReconcileOutcome =
+  | { kind: "continue" }
+  | {
+      kind: "interrupt";
+      /** momento en que se cierra el intervalo abierto */
+      closedAt: Date;
+      /** ms que se computan del tramo abierto */
+      countedMs: number;
+    };
 
 /**
- * Recuperación tras un corte: si la brecha desde que quedó abierto el
- * intervalo ≤ tolerancia, se cierra en `now` (el usuario volvió: no se le
- * castiga) y la sesión sigue running. Si es mayor, se corta el crédito al
- * inicio del intervalo + tolerancia y la sesión pasa a `interrupted` para
- * confirmación humana — el wall-clock fantasma (pestaña cerrada, suspensión)
- * nunca se cuenta como concentración (RN-08).
+ * Recuperación tras un corte. `lastAliveAt` = última señal de vida conocida
+ * (inicio del intervalo o último keepalive del navegador — ver D-05/RNF-15).
+ * Si la brecha desde entonces ≤ tolerancia, la corrida sigue viva (no se toca
+ * el intervalo: una recarga no debe partir un foco en curso). Si es mayor, se
+ * corta el crédito en lastAliveAt + tolerancia y la sesión pasa a `interrupted`
+ * para confirmación humana — el wall-clock fantasma (pestaña cerrada,
+ * suspensión prolongada) nunca se cuenta como concentración (RN-08).
  */
 export function reconcileOpenInterval(
-  openStartedAt: Date,
+  lastAliveAt: Date,
   now: Date,
   toleranceMs: number = DEFAULT_TOLERANCE_MS,
 ): ReconcileOutcome {
-  const gapMs = Math.max(0, now.getTime() - openStartedAt.getTime());
+  const gapMs = Math.max(0, now.getTime() - lastAliveAt.getTime());
   if (gapMs <= toleranceMs) {
-    return { kind: "close", closedAt: now, countedMs: gapMs };
+    return { kind: "continue" };
   }
   return {
     kind: "interrupt",
-    closedAt: new Date(openStartedAt.getTime() + toleranceMs),
+    closedAt: new Date(lastAliveAt.getTime() + toleranceMs),
     countedMs: toleranceMs,
   };
 }

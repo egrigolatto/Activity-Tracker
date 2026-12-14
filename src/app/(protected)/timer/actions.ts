@@ -11,6 +11,7 @@ import {
   resolveInterruptedSession,
   resumeFocusing,
   startSession,
+  touchLastSeen,
 } from "@/server/session-service";
 import { toSessionDto, type SessionDto } from "@/lib/session-dto";
 import type { PomodoroConfig } from "@/lib/pomodoro-config";
@@ -74,6 +75,16 @@ export async function finishTimerAction(
   return r.saved
     ? { ok: true, data: { saved: true, totalMs: r.data.totalMs } }
     : { ok: true, data: { saved: false, totalMs: 0 } };
+}
+
+/** Señal de vida del navegador (latido ~45 s) — D-05: recargas no parten foco. */
+export async function keepAliveTimerAction(
+  sessionId: string,
+): Promise<ActionOutcome<true>> {
+  const userId = await uid();
+  if (!userId) return { ok: false, error: "unauthenticated" };
+  await touchLastSeen(userId, sessionId);
+  return { ok: true, data: true };
 }
 
 /** Al montar/visibilizar: aplica la política de reconciliación (D-05). */

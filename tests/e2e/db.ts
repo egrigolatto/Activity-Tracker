@@ -31,6 +31,71 @@ export async function bumpSessionVersion(email: string): Promise<void> {
   );
 }
 
+/** Actividades y sesiones de prueba crudas (el e2e no importa server-only). */
+export async function seedActivityForUser(
+  userId: string,
+  name: string,
+  slug = "proyecto",
+): Promise<string> {
+  const cat = await db().query("SELECT id FROM categories WHERE slug = $1", [
+    slug,
+  ]);
+  const r = await db().query(
+    "INSERT INTO activities (user_id, category_id, name) VALUES ($1, $2, $3) RETURNING id",
+    [userId, cat.rows[0].id, name],
+  );
+  return r.rows[0].id as string;
+}
+
+/** Simula que el navegador estuvo muerto N minutos (D-05 e2e): atrasamos la
+ * señal de vida Y el inicio del intervalo abierto (como en la realidad: la
+ * fase empezó hace 2 h y ningún keepalive llegó). */
+export async function backdateSessionLastSeen(
+  userId: string,
+  minutes: number,
+): Promise<void> {
+  const ago = `now() - (${minutes} || ' minutes')::interval`;
+  await db().query(
+    `UPDATE sessions SET last_seen_at = ${ago}
+     WHERE user_id = $1 AND status = 'running'`,
+    [userId],
+  );
+  await db().query(
+    `UPDATE focus_intervals fi SET started_at = ${ago}
+     FROM sessions s
+     WHERE s.id = fi.session_id AND s.user_id = $1 AND fi.ended_at IS NULL`,
+    [userId],
+  );
+}
+
+export async function openIntervalCount(userId: string): Promise<number> {
+  const r = await db().query(
+    `SELECT count(*)::int AS n FROM focus_intervals fi
+     JOIN sessions s ON s.id = fi.session_id
+     WHERE s.user_id = $1 AND fi.ended_at IS NULL`,
+    [userId],
+  );
+  return r.rows[0].n as number;
+}
+
+export async function lastSessionStatus(
+  userId: string,
+): Promise<string | null> {
+  const r = await db().query(
+    "SELECT status FROM sessions WHERE user_id = $1 ORDER BY started_at DESC LIMIT 1",
+    [userId],
+  );
+  return r.rows[0]?.status ?? null;
+}
+
+export async function sessionCount(userId: string): Promise<number> {
+  const r = await db().query(
+    "SELECT count(*)::int AS n FROM sessions WHERE user_id = $1",
+    [userId],
+  );
+  return r.rows[0].n as number;
+}
+
 /** Barrido total de datos de test (teardown). */
 export async function cleanupE2eData(): Promise<void> {
   await db().query("DELETE FROM rate_limits WHERE key LIKE '%e2e-%'");
