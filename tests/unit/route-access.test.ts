@@ -46,3 +46,17 @@ describe("proxyRedirect", () => {
     expect(proxyRedirect("public", false)).toBeNull();
   });
 });
+
+// El proxy solo corre en las rutas de `config.matcher`: una ruta en
+// PROTECTED_PREFIXES sin entrada en el matcher nunca se evalúa (bug de
+// producción T5.5: /timer respondía 200 al anónimo pese a la clasificación).
+describe("sincronía matcher ↔ PROTECTED_PREFIXES", () => {
+  it("cada ruta protegida tiene su regla de matcher", async () => {
+    const { config } = await import("@/proxy");
+    const { PROTECTED_PREFIXES } = await import("@/lib/route-access");
+    const matchers = (config as { matcher: string[] }).matcher;
+    for (const prefix of PROTECTED_PREFIXES) {
+      expect(matchers).toContain(`${prefix}/:path*`);
+    }
+  });
+});
