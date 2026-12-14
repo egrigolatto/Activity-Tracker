@@ -1,12 +1,19 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { inArray, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
 import { closeDb, getDb } from "@/db";
-import { activities, categories, users } from "@/db/schema";
+import {
+  activities,
+  categories,
+  focusIntervals,
+  sessions,
+  users,
+} from "@/db/schema";
 import { getDashboardActivities } from "@/server/dashboard";
 import { createActivity } from "@/server/activity-service";
 
-// Integración T4.1: el dashboard toma SOLO activas y ordena por antigüedad
-// de creación (fecha base hasta F5, D-18). Reloj fijo para días deterministas.
+// Integración T4.1/T5.7: orden dinámico con y sin sesiones (RN-02..06, D-18
+// completo), totales efectivos, sesión en curso NO cuenta (RN-09).
 
 const hasDb = Boolean(process.env.DATABASE_URL);
 const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -87,5 +94,70 @@ describe.skipIf(!hasDb)("getDashboardActivities", () => {
     await getDb()
       .delete(users)
       .where(inArray(users.id, [other[0].id]));
+  });
+
+  it("T5.7: ordena por última sesión (RN-02/03), suma solo completed (RN-09/13)", async () => {
+    const made = await createActivity(userId, {
+      name: "Joven con historia",
+      categorySlug: "curso",
+    });
+    if (!made.ok) throw new Error("setup");
+    const actId = made.data.id;
+    const ts = (min: number) => new Date(now.getTime() + min * 60_000);
+
+    const doneId = randomUUID();
+    await getDb()
+      .insert(sessions)
+      .values({
+        id: doneId,
+        userId,
+        activityId: actId,
+        mode: "pomodoro",
+        status: "completed",
+        startedAt: ts(-40 * 1440 - 25),
+        endedAt: ts(-40 * 1440),
+        lastSeenAt: ts(-40 * 1440),
+      });
+    await getDb()
+      .insert(focusIntervals)
+      .values({
+        sessionId: doneId,
+        startedAt: ts(-40 * 1440 - 25),
+        endedAt: ts(-40 * 1440),
+      });
+    // sesión RUNNING de hace un año: no cuenta (RN-09) ni ordena
+    const openId = randomUUID();
+    await getDb()
+      .insert(sessions)
+      .values({
+        id: openId,
+        userId,
+        activityId: actId,
+        mode: "custom",
+        status: "running",
+        startedAt: ts(-365 * 1440),
+        lastSeenAt: ts(-365 * 1440),
+      });
+    await getDb()
+      .insert(focusIntervals)
+      .values({
+        sessionId: openId,
+        startedAt: ts(-365 * 1440),
+      });
+
+    const dash = await getDashboardActivities(userId, now);
+    // creada hoy pero última sesión completed hace 40 d → primera del panel
+    expect(dash[0].name).toBe("Joven con historia");
+    expect(dash[0].daysSinceLastActivity).toBe(40);
+    expect(dash[0].level).toBe("red");
+    expect(dash[0].sessionCount).toBe(1);
+    expect(Math.round(dash[0].totalMs / 60_000)).toBe(25);
+    expect(dash[0].lastSessionAt?.toISOString()).toBe(
+      ts(-40 * 1440).toISOString(),
+    );
+
+    await getDb()
+      .delete(sessions)
+      .where(sql`${sessions.id} = ${openId}`);
   });
 });

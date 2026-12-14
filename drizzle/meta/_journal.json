@@ -36,6 +36,20 @@
       "when": 1797079450015,
       "tag": "0004_watery_wendell_vaughn",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797198370776,
+      "tag": "0005_dazzling_mandroid",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797209354729,
+      "tag": "0006_icy_thor",
+      "breakpoints": true
     }
   ]
 }

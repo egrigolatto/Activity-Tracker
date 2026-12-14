@@ -22,7 +22,7 @@ describe("adaptador de email (Resend, D-09/P-01)", () => {
     vi.stubEnv("RESEND_API_KEY", "re_test_123");
     vi.stubEnv("EMAIL_FROM", "AT <mail@dominio.dev>");
     const fetchMock = vi.fn(
-      async (_url: string, _init: RequestInit) =>
+      async (..._args: [url: string, init: RequestInit]) =>
         new Response("{}", { status: 200 }),
     );
     vi.stubGlobal("fetch", fetchMock);

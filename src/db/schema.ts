@@ -1,6 +1,7 @@
 import {
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -193,3 +194,87 @@ export const activities = pgTable(
 
 export type Activity = typeof activities.$inferSelect;
 export type NewActivity = typeof activities.$inferInsert;
+
+// ---- Fase 5: sesiones de concentración (domain-model) ----
+
+export const sessionModeEnum = pgEnum("session_mode", ["pomodoro", "custom"]);
+// D-17: no existe "discarded" — descartar una interrupted = DELETE.
+export const sessionStatusEnum = pgEnum("session_status", [
+  "running",
+  "interrupted",
+  "completed",
+]);
+
+// sessions — una corrida de temporizador (RN-D4). id lo genera el CLIENTE
+// antes del primer POST: reintentos y dobles submits caen en el mismo row
+// (D-11 idempotencia). userId duplicado a propósito de activity.userId para
+// el índice de sesión única y auditoría barata; el servicio valida coherencia.
+export const sessions = pgTable(
+  "sessions",
+  {
+    id: uuid("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    activityId: uuid("activity_id")
+      .notNull()
+      .references(() => activities.id, { onDelete: "cascade" }), // D-08
+    mode: sessionModeEnum("mode").notNull(),
+    status: sessionStatusEnum("status").notNull().default("running"),
+    startedAt: timestamp("started_at", {
+      mode: "date",
+      withTimezone: true,
+    })
+      .notNull()
+      .defaultNow(),
+    // Señal de vida del navegador (keepalive cada ~45 s): distingue "recargó
+    // la página" de "desapareció horas" sin necesidad de sincronización
+    // multi-pestaña (D-05/RNF-15; D-15 sigue sin heartbeats cross-tab).
+    lastSeenAt: timestamp("last_seen_at", {
+      mode: "date",
+      withTimezone: true,
+    })
+      .notNull()
+      .defaultNow(),
+    endedAt: timestamp("ended_at", { mode: "date", withTimezone: true }),
+    comment: text("comment"),
+    // Snapshot de duraciones usadas en la corrida (M-01: config por sesión;
+    // preferencias por usuario quedan pendientes).
+    pomodoroConfig: jsonb("pomodoro_config"),
+  },
+  (t) => [
+    // RN-11 como invariante de BD: a lo sumo UNA sesión abierta por usuario
+    uniqueIndex("sessions_one_open_per_user")
+      .on(t.userId)
+      .where(sql`${t.status} IN ('running', 'interrupted')`),
+    index("sessions_activity_started_idx").on(t.activityId, t.startedAt),
+  ],
+);
+
+// focus_intervals — único portador de tiempo trabajado (RN-D5). endedAt null =
+// concentración en curso. Pausas y descansos NO tienen filas: son huecos.
+export const focusIntervals = pgTable(
+  "focus_intervals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    startedAt: timestamp("started_at", {
+      mode: "date",
+      withTimezone: true,
+    }).notNull(),
+    endedAt: timestamp("ended_at", { mode: "date", withTimezone: true }),
+  },
+  (t) => [
+    // a lo sumo un intervalo abierto por sesión (el "abierto" lo maneja el
+    // servicio cerrando/reabriendo; el índice lo hace imposible en BD)
+    uniqueIndex("focus_intervals_one_open_per_session")
+      .on(t.sessionId)
+      .where(sql`${t.endedAt} IS NULL`),
+    index("focus_intervals_session_closed_idx").on(t.sessionId, t.endedAt),
+  ],
+);
+
+export type Session = typeof sessions.$inferSelect;
+export type FocusInterval = typeof focusIntervals.$inferSelect;

@@ -16,7 +16,7 @@ export function DeleteButton({
   sessionCount: number;
 }) {
   const [confirming, setConfirming] = useState(false);
-  const [pending, startTransition] = useTransition();
+  const [pending] = useTransition();
 
   if (!confirming) {
     return (

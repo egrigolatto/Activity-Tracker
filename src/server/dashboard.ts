@@ -1,14 +1,14 @@
 import "server-only";
-import { and, asc, eq } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { activities, categories } from "@/db/schema";
 import { inactivityLevel, type InactivityLevel } from "@/lib/inactivity";
 
-// Dashboard (Fase 4). Solo actividades `active` (RN-05/06) ordenadas por la
-// fecha base de inactividad: en F4 es created_at (no hay sesiones aún); en F5
-// pasa a COALESCE(última sesión completed, created_at) sin cambiar la forma
-// de DashboardActivity (D-18). Ningún valor derivado se almacena (RNF-12):
-// días y nivel se calculan acá, sobre reloj inyectable.
+// Dashboard (Fase 4→5). Reglas RN-02..06/RN-D2:
+// - Solo `active`; orden dinámico por COALESCE(última sesión completed,
+//   created_at) ASC (la más abandonada primero) — D-18 completo.
+// - Nada derivado se almacena: última sesión, tiempo total y días se calculan
+//   en esta única consulta agregada (RNF-12), con índices de apoyo creados en
+//   T3.1/T5.1 (sessions_activity_started_idx).
 
 export type DashboardActivity = {
   id: string;
@@ -16,9 +16,8 @@ export type DashboardActivity = {
   categorySlug: string;
   categoryName: string;
   createdAt: Date;
-  /** null hasta que existan sesiones (F5). RN-02. */
   lastSessionAt: Date | null;
-  /** ms efectivos; 0 hasta F5 (sin tabla sessions). RF-14. */
+  sessionCount: number;
   totalMs: number;
   daysSinceLastActivity: number;
   level: InactivityLevel;
@@ -28,29 +27,65 @@ export async function getDashboardActivities(
   userId: string,
   now: Date = new Date(),
 ): Promise<DashboardActivity[]> {
-  const rows = await getDb()
-    .select({
-      id: activities.id,
-      name: activities.name,
-      createdAt: activities.createdAt,
-      categorySlug: categories.slug,
-      categoryName: categories.name,
-    })
-    .from(activities)
-    .innerJoin(categories, eq(activities.categoryId, categories.id))
-    .where(and(eq(activities.userId, userId), eq(activities.status, "active")))
-    .orderBy(asc(activities.createdAt));
+  const { rows } = await getDb().execute<{
+    id: string;
+    name: string;
+    categorySlug: string;
+    categoryName: string;
+    createdAt: Date;
+    lastSessionAt: Date | null;
+    sessionCount: number | string;
+    totalMs: number | string;
+  }>(sql`
+    SELECT
+      a.id,
+      a.name,
+      c.slug          AS "categorySlug",
+      c.name          AS "categoryName",
+      a.created_at    AS "createdAt",
+      m.last_at       AS "lastSessionAt",
+      COALESCE(m.sess_count, 0) AS "sessionCount",
+      COALESCE(m.total_ms, 0)   AS "totalMs"
+    FROM activities a
+    JOIN categories c ON c.id = a.category_id
+    LEFT JOIN LATERAL (
+      SELECT
+        max(fi.ended_at) AS last_at,
+        count(DISTINCT s.id)::int AS sess_count,
+        coalesce(
+          sum(extract(epoch FROM (fi.ended_at - fi.started_at)) * 1000),
+          0
+        )::bigint AS total_ms
+      FROM sessions s
+      JOIN focus_intervals fi
+        ON fi.session_id = s.id AND fi.ended_at IS NOT NULL
+      WHERE s.activity_id = a.id AND s.status = 'completed'
+    ) m ON true
+    WHERE a.user_id = ${userId} AND a.status = 'active'
+    ORDER BY COALESCE(m.last_at, a.created_at) ASC
+  `);
 
   return rows.map((r) => {
-    const { level, days } = inactivityLevel(r.createdAt, now);
+    // execute crudo no garantiza instancias Date (según tipo inferido por el
+    // driver); normalizamos para el cálculo puro.
+    const createdAt =
+      r.createdAt instanceof Date ? r.createdAt : new Date(r.createdAt);
+    const lastSessionAt =
+      r.lastSessionAt == null
+        ? null
+        : r.lastSessionAt instanceof Date
+          ? r.lastSessionAt
+          : new Date(r.lastSessionAt);
+    const { level, days } = inactivityLevel(lastSessionAt ?? createdAt, now);
     return {
       id: r.id,
       name: r.name,
       categorySlug: r.categorySlug,
       categoryName: r.categoryName,
-      createdAt: r.createdAt,
-      lastSessionAt: null,
-      totalMs: 0,
+      createdAt,
+      lastSessionAt,
+      sessionCount: Number(r.sessionCount),
+      totalMs: Number(r.totalMs),
       daysSinceLastActivity: days,
       level,
     };
