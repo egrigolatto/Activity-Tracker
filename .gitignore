@@ -45,6 +45,6 @@ yarn-error.log*
 next-env.d.ts
 .neon
 
+# Documentación interna: local por decisión del usuario (no versionar)
 docs/
-# Documentación de proyecto: local por decisión del usuario (no versionar)
-docs/
+TASKS.md
