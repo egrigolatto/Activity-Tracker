@@ -1,5 +1,6 @@
 import "server-only";
 import { eq } from "drizzle-orm";
+import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { getDb } from "@/db";
@@ -19,6 +20,11 @@ export type CurrentUser = {
  * no hay sesión válida; nunca lanza.
  */
 export async function getCurrentUser(): Promise<CurrentUser | null> {
+  // Auth.js @auth/core llama a crypto.getRandomValues() al resolver la sesión;
+  // bajo cacheComponents eso dispara blocking-prerender-crypto si ocurre
+  // durante el prerender del shell. `io()` suspende el prerender acá y el
+  // resto corre en request-time (en server actions resuelve inmediato).
+  await io();
   const session = await auth();
   const userId = session?.user?.id;
   const tokenVersion = session?.user?.sessionVersion;
