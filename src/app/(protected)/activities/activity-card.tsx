@@ -10,7 +10,11 @@ export function ActivityCard({ activity }: { activity: ActivityView }) {
   return (
     <li className="flex flex-col gap-3 rounded-xl border border-black/10 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-zinc-900">
       <div className="flex items-start justify-between gap-2">
-        <h2 className="font-semibold leading-tight">{activity.name}</h2>
+        <h2 className="font-semibold leading-tight">
+          <Link href={`/activities/${activity.id}`} className="hover:underline">
+            {activity.name}
+          </Link>
+        </h2>
         <span
           className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_CHIP_CLASSES[activity.status]}`}
         >
@@ -44,7 +48,7 @@ export function ActivityCard({ activity }: { activity: ActivityView }) {
           <DeleteButton
             id={activity.id}
             name={activity.name}
-            sessionCount={0} /* F5: actividad.sessionCount desde el listado */
+            sessionCount={activity.sessionCount}
           />
         </span>
       </div>

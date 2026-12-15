@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { activities, categories } from "@/db/schema";
 import {
@@ -24,6 +24,8 @@ export type ActivityView = {
   categoryName: string;
   createdAt: Date;
   updatedAt: Date;
+  /** derivado en consulta (RNF-12): sesiones registradas de la actividad */
+  sessionCount: number;
 };
 
 export type ServiceError = {
@@ -46,6 +48,11 @@ const selectShape = {
   updatedAt: activities.updatedAt,
   categorySlug: categories.slug,
   categoryName: categories.name,
+  sessionCount: sql<number>`(
+    select count(*)::int from sessions s
+    where s.activity_id = ${activities.id}
+      and s.user_id = ${activities.userId}
+  )`,
 };
 
 const ownerAndId = (userId: string, id: string) =>
@@ -195,8 +202,7 @@ export async function changeActivityStatus(
 
 /**
  * Datos para la confirmación de borrado (RF-10/D-08): nombre y sesiones que se
- * pierden. sessionCount devuelve 0 hasta Fase 5 (la tabla sessions no existe
- * todavía); la interfaz ya está lista para el conteo real.
+ * pierden (conteo real desde Fase 5, D-08 cascade).
  */
 export async function getActivityDeletionInfo(
   userId: string,
@@ -204,7 +210,11 @@ export async function getActivityDeletionInfo(
 ): Promise<{ id: string; name: string; sessionCount: number } | null> {
   const activity = await getActivity(userId, id);
   if (!activity) return null;
-  return { id: activity.id, name: activity.name, sessionCount: 0 };
+  return {
+    id: activity.id,
+    name: activity.name,
+    sessionCount: Number(activity.sessionCount),
+  };
 }
 
 export async function deleteActivity(

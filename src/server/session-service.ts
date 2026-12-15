@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { activities, focusIntervals, sessions } from "@/db/schema";
@@ -459,4 +459,60 @@ export async function resolveInterruptedSession(
   });
   const fresh = await findOwned(userId, row.id);
   return { ok: true, data: await loadView(fresh!) };
+}
+
+const updateCommentSchema = z.object({
+  sessionId: z.string().uuid(),
+  comment: z.string().trim().max(2000),
+});
+
+/** Edita el comentario de una sesión registrada (RF-31/D-14). Vacío → null. */
+export async function updateSessionComment(
+  userId: string,
+  sessionId: string,
+  comment: string,
+): Promise<SessionResult<SessionView>> {
+  const parsed = updateCommentSchema.safeParse({ sessionId, comment });
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: "invalid_input",
+      message: "Comentario inválido.",
+    };
+  }
+  const row = await findOwned(userId, parsed.data.sessionId);
+  if (!row) return { ok: false, error: "not_found" };
+  if (row.status !== "completed") return { ok: false, error: "invalid_state" };
+  await getDb()
+    .update(sessions)
+    .set({ comment: parsed.data.comment || null })
+    .where(
+      and(eq(sessions.id, parsed.data.sessionId), eq(sessions.userId, userId)),
+    );
+  const fresh = await findOwned(userId, parsed.data.sessionId);
+  return { ok: true, data: await loadView(fresh!) };
+}
+
+const sessionIdSchema = z.string().uuid();
+
+/**
+ * Elimina una sesión registrada (RF-32/D-14). Los derivados se recalculan
+ * solos porque nunca se almacenan (D-06/RNF-12). Solo `completed`: las
+ * abiertas se resuelven por el flujo del temporizador (D-05/D-17).
+ */
+export async function deleteSession(
+  userId: string,
+  sessionId: string,
+): Promise<SessionResult<true>> {
+  const parsed = sessionIdSchema.safeParse(sessionId);
+  if (!parsed.success) return { ok: false, error: "invalid_input" };
+  const row = await findOwned(userId, parsed.data);
+  if (!row) return { ok: false, error: "not_found" };
+  if (row.status !== "completed") return { ok: false, error: "invalid_state" };
+  const [removed] = await getDb()
+    .delete(sessions)
+    .where(and(eq(sessions.id, parsed.data), eq(sessions.userId, userId)))
+    .returning({ id: sessions.id });
+  if (!removed) return { ok: false, error: "not_found" };
+  return { ok: true, data: true };
 }
