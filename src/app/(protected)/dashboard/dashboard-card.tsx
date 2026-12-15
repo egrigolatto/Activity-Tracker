@@ -39,7 +39,9 @@ export function DashboardCard({
           <span className="mr-2 text-xs font-normal text-zinc-400 tabular-nums">
             #{rank}
           </span>
-          {item.name}
+          <Link href={`/activities/${item.id}`} className="hover:underline">
+            {item.name}
+          </Link>
         </h2>
         <span
           className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${LEVEL_CHIP[item.level]}`}

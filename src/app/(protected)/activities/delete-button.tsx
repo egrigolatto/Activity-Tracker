@@ -4,8 +4,8 @@ import { useState, useTransition } from "react";
 import { deleteActivityAction } from "./actions";
 
 // Borrado con confirmación en dos pasos (D-08/RF-10): sin window.confirm, el
-// segundo clic es explícito. El texto menciona las sesiones (el service ya
-// provee sessionCount para cuando exista la tabla, Fase 5).
+// segundo clic es explícito. El texto menciona las sesiones que se pierden
+// por cascade (conteo real derivado en consulta).
 export function DeleteButton({
   id,
   name,

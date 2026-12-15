@@ -96,6 +96,41 @@ export async function sessionCount(userId: string): Promise<number> {
   return r.rows[0].n as number;
 }
 
+/** Inserta una sesión completed con un solo intervalo (historial determinista). */
+export async function seedCompletedSession(
+  userId: string,
+  activityId: string,
+  opts: {
+    startedAt: string;
+    durationMin: number;
+    comment?: string | null;
+    id?: string;
+  },
+): Promise<string> {
+  const nodeCrypto = await import("node:crypto");
+  const id = opts.id ?? nodeCrypto.randomUUID();
+  await db().query(
+    `INSERT INTO sessions
+       (id, user_id, activity_id, mode, status, started_at, last_seen_at, ended_at, comment)
+     VALUES ($1, $2, $3, 'custom', 'completed', $4::timestamptz, $4::timestamptz,
+             $4::timestamptz + ($5 || ' minutes')::interval, $6)`,
+    [
+      id,
+      userId,
+      activityId,
+      opts.startedAt,
+      String(opts.durationMin),
+      opts.comment ?? null,
+    ],
+  );
+  await db().query(
+    `INSERT INTO focus_intervals (session_id, started_at, ended_at)
+     VALUES ($1, $2::timestamptz, $2::timestamptz + ($3 || ' minutes')::interval)`,
+    [id, opts.startedAt, String(opts.durationMin)],
+  );
+  return id;
+}
+
 /** Barrido total de datos de test (teardown). */
 export async function cleanupE2eData(): Promise<void> {
   await db().query("DELETE FROM rate_limits WHERE key LIKE '%e2e-%'");
