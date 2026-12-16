@@ -2,7 +2,7 @@
 
 Aplicación web para gestionar y hacer seguimiento de actividades personales (proyectos, cursos, aprendizaje), con el foco puesto en la **continuidad**: saber cuánto hace que no trabajas en cada cosa, retomar desde tu último punto y registrar sesiones de concentración con temporizador.
 
-🌐 **Demo**: https://activity-tracker-delta-sand.vercel.app (Fases 1–3 — auth + actividades)
+🌐 **Demo**: https://activity-tracker-delta-sand.vercel.app (MVP completo)
 
 ## Características
 
@@ -12,6 +12,8 @@ Aplicación web para gestionar y hacer seguimiento de actividades personales (pr
 - Dashboard con orden automático por días sin actividad e indicadores de inactividad (umbrales configurables).
 - Temporizador **Pomodoro** y **personalizado**, con sesiones tolerantes a cortes del navegador: servidor autoritativo por timestamps + reconciliación (los descansos y pausas nunca cuentan).
 - Historial de sesiones con comentarios para retomar el contexto, y tiempo total por actividad siempre calculado (sin datos derivados almacenados).
+- Rate limiting por BD en login/registro/reset y headers de seguridad básicos; los recursos ajenos nunca se exponen (404).
+- Interfaz responsive con header, footer y logo propios, retorno a la página padre en cada vista y accesibilidad básica.
 
 ## Stack
 
@@ -40,8 +42,18 @@ Todas las claves y su formato están documentados en [`.env.example`](.env.examp
 pnpm install
 cp .env.example .env.local   # completar valores reales
 pnpm db:migrate              # aplicar migraciones Drizzle a Neon
+pnpm db:seed                 # categorías predefinidas (idempotente)
 pnpm dev                     # http://localhost:3000
 ```
+
+## Uso rápido
+
+1. Creá una cuenta en `/register` (email/contraseña o Google) o iniciá sesión en `/login`.
+2. En **Mis actividades** creá una actividad con su categoría; podés pausarla, completarla, archivarla o reactivarla.
+3. El **Panel** muestra tus actividades activas ordenadas por antigüedad y los días sin actividad; las más abandonadas aparecen primero.
+4. Desde **▶ Trabajar ahora / Trabajar** abrís el temporizador: elegí Pomodoro (25/5/15/4 configurable) o una duración personalizada. Si cerrás o recargás la pestaña, la corrida se reconcilia: ≤ 5 min continúa; más tiempo queda *interrumpida* para confirmar los minutos o descartarla.
+5. Al finalizar podés dejar un comentario de dónde quedaste. El detalle de cada actividad muestra el historial; desde ahí podés editar comentarios o eliminar sesiones y los totales se recalculan.
+6. En **Mi cuenta** podés cerrar sesión; la recuperación de contraseña está disponible desde el login.
 
 ## Comandos
 
@@ -49,8 +61,9 @@ pnpm dev                     # http://localhost:3000
 | --- | --- |
 | `pnpm dev` / `pnpm build` / `pnpm start` | Desarrollo, build, servidor de producción |
 | `pnpm lint` / `pnpm typecheck` / `pnpm format` | Quality gates (también en CI: GitHub Actions) |
-| `pnpm test` / `pnpm test:e2e` | Vitest (49 tests) / Playwright (11 e2e, levanta build propio) |
-| `pnpm db:generate` / `db:migrate` / `db:studio` | Migraciones Drizzle |
+| `pnpm test` / `pnpm test:coverage` | Vitest (unit + integración, 117 passed + 1 skip; umbral 100 % de ramas en `session-time`) |
+| `pnpm test:e2e` | Playwright (34 e2e: desktop + viewport móvil; levanta build propio) |
+| `pnpm db:generate` / `db:migrate` / `db:seed` / `db:studio` | Migraciones, seed de categorías y studio Drizzle |
 
 ## Modelo de datos (resumen)
 
@@ -67,7 +80,10 @@ Reglas que definen el diseño: el tiempo efectivo es la suma de intervalos de co
 - ✅ **Fase 1** Bootstrap (Next 16 + Neon + Auth.js + CI + Vercel)
 - ✅ **Fase 2** Autenticación (registro, login, Google, reset, revocación, rate limits, e2e)
 - ✅ **Fase 3** Gestión de actividades (CRUD, categorías, estados, borrado en cascada)
-- 🔜 **Fase 4** Dashboard · **Fase 5** Temporizador y sesiones · **Fase 6** Detalle e historial · **Fase 7** Endurecimiento y lanzamiento
+- ✅ **Fase 4** Dashboard con orden dinámico e indicadores de inactividad
+- ✅ **Fase 5** Temporizador Pomodoro/personalizado y sesiones con reconciliación
+- ✅ **Fase 6** Detalle de actividad, historial y edición/borrado de sesiones
+- ✅ **Fase 7** Endurecimiento (headers, aislamiento, rendimiento), accesibilidad básica y documentación
 
 ## Licencia
 

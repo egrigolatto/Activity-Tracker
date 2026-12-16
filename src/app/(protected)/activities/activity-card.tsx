@@ -8,7 +8,7 @@ const dateFmt = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium" });
 
 export function ActivityCard({ activity }: { activity: ActivityView }) {
   return (
-    <li className="flex flex-col gap-3 rounded-xl border border-black/10 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-zinc-900">
+    <li className="flex flex-col gap-3 rounded-2xl border border-black/[0.08] bg-white p-5 shadow-sm dark:border-white/10 dark:bg-zinc-900">
       <div className="flex items-start justify-between gap-2">
         <h2 className="font-semibold leading-tight">
           <Link href={`/activities/${activity.id}`} className="hover:underline">

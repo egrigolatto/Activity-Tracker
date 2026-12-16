@@ -11,7 +11,7 @@ export async function DashboardFeed() {
 
   if (items.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-black/15 p-10 text-center dark:border-white/15">
+      <div className="rounded-2xl border border-dashed border-black/15 bg-white/50 p-10 text-center dark:border-white/15 dark:bg-white/[0.02]">
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           No tenés actividades activas para seguir.
         </p>

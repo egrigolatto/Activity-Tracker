@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { eq } from "drizzle-orm";
 import { io } from "next/cache";
 import { redirect } from "next/navigation";
@@ -19,7 +20,9 @@ export type CurrentUser = {
  * sesión sigue vigente (cuenta viva + sessionVersion, D-22). Devuelve null si
  * no hay sesión válida; nunca lanza.
  */
-export async function getCurrentUser(): Promise<CurrentUser | null> {
+// cache() (React) deduplica la lectura dentro de un mismo render: header,
+// footer, banner y página comparten una sola consulta a BD por request.
+export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   // Auth.js @auth/core llama a crypto.getRandomValues() al resolver la sesión;
   // bajo cacheComponents eso dispara blocking-prerender-crypto si ocurre
   // durante el prerender del shell. `io()` suspende el prerender acá y el
@@ -44,7 +47,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   if (!row) return null; // cuenta eliminada
   if (!isSessionVersionValid(row, tokenVersion)) return null; // revocada (D-22)
   return { id: row.id, email: row.email, name: row.name };
-}
+});
 
 /** Guard para páginas privadas: sin sesión válida → /login. */
 export async function requireUser(): Promise<CurrentUser> {

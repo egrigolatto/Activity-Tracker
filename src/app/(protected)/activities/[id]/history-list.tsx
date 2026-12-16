@@ -44,7 +44,7 @@ export function HistoryList({
     return (
       <p
         data-testid="history-empty"
-        className="rounded-xl border border-dashed border-black/15 p-8 text-center text-sm text-zinc-600 dark:border-white/15 dark:text-zinc-400"
+        className="rounded-2xl border border-dashed border-black/15 bg-white/50 p-8 dark:bg-white/[0.02] text-center text-sm text-zinc-600 dark:border-white/15 dark:text-zinc-400"
       >
         Todavía no hay sesiones registradas.
       </p>
@@ -112,7 +112,7 @@ export function HistoryList({
             <li
               key={item.id}
               data-testid="history-item"
-              className="rounded-xl border border-black/10 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-zinc-900"
+              className="rounded-2xl border border-black/[0.08] bg-white p-5 shadow-sm dark:border-white/10 dark:bg-zinc-900"
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div>

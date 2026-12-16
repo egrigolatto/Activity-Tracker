@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { getActivity } from "@/server/activity-service";
 import { getCurrentUser } from "@/server/authz";
 import { getOpenSession } from "@/server/session-service";
@@ -30,18 +31,26 @@ export default async function TimerPage({
   }
 
   return (
-    <main className="mx-auto w-full max-w-md px-4 py-10">
-      <h1 className="mb-6 text-2xl font-semibold tracking-tight">
+    <main
+      id="main"
+      className="mx-auto w-full max-w-md px-4 py-10 sm:px-6 sm:py-14"
+    >
+      <BackLink href={`/activities/${activity.id}`} className="mb-6">
+        Volver a la actividad
+      </BackLink>
+      <h1 className="mb-6 text-2xl font-semibold tracking-tight sm:text-3xl">
         Temporizador
       </h1>
-      <TimerApp
-        activity={{
-          id: activity.id,
-          name: activity.name,
-          categoryName: activity.categoryName,
-        }}
-        initialSession={open ? toSessionDto(open) : null}
-      />
+      <div className="rounded-2xl border border-black/[0.08] bg-white/85 p-6 shadow-sm backdrop-blur-sm sm:p-8 dark:border-white/10 dark:bg-zinc-900/70">
+        <TimerApp
+          activity={{
+            id: activity.id,
+            name: activity.name,
+            categoryName: activity.categoryName,
+          }}
+          initialSession={open ? toSessionDto(open) : null}
+        />
+      </div>
     </main>
   );
 }

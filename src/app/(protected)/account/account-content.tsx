@@ -13,37 +13,41 @@ export async function AccountContent() {
 
   return (
     <>
-      <dl className="space-y-1 text-sm">
-        <dt className="text-zinc-500">Email</dt>
-        <dd className="font-medium">{user.email}</dd>
+      <dl className="space-y-3 rounded-xl border border-black/[0.06] bg-zinc-50/70 p-4 text-sm dark:border-white/[0.07] dark:bg-white/[0.03]">
+        <div>
+          <dt className="text-xs text-zinc-500">Email</dt>
+          <dd className="mt-0.5 font-medium break-all">{user.email}</dd>
+        </div>
         {user.name && (
-          <>
-            <dt className="text-zinc-500">Nombre</dt>
-            <dd className="font-medium">{user.name}</dd>
-          </>
+          <div>
+            <dt className="text-xs text-zinc-500">Nombre</dt>
+            <dd className="mt-0.5 font-medium">{user.name}</dd>
+          </div>
         )}
       </dl>
-      <div className="flex gap-3">
-        <Link
-          href="/activities"
-          className="flex-1 rounded-full border border-black/15 px-5 py-2.5 text-center text-sm font-medium transition-colors hover:bg-black/5 dark:border-white/15 dark:hover:bg-white/10"
-        >
-          Mis actividades
-        </Link>
+      <div className="space-y-2">
         <Link
           href="/dashboard"
-          className="flex-1 rounded-full bg-black px-5 py-2.5 text-center text-sm font-medium text-white transition-colors hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+          className="block rounded-full bg-zinc-900 px-5 py-2.5 text-center text-sm font-medium text-white transition-colors hover:bg-zinc-800 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200"
         >
           Panel
         </Link>
-        <form action={logoutAction}>
-          <button
-            type="submit"
-            className="rounded-full border border-black/15 px-5 py-2.5 text-sm font-medium transition-colors hover:bg-black/5 dark:border-white/15 dark:hover:bg-white/10"
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Link
+            href="/activities"
+            className="flex-1 rounded-full border border-black/15 px-5 py-2.5 text-center text-sm font-medium transition-colors hover:bg-black/5 dark:border-white/15 dark:hover:bg-white/10"
           >
-            Cerrar sesión
-          </button>
-        </form>
+            Mis actividades
+          </Link>
+          <form action={logoutAction} className="flex-1">
+            <button
+              type="submit"
+              className="w-full rounded-full border border-black/15 px-5 py-2.5 text-sm font-medium transition-colors hover:bg-black/5 dark:border-white/15 dark:hover:bg-white/10"
+            >
+              Cerrar sesión
+            </button>
+          </form>
+        </div>
       </div>
     </>
   );

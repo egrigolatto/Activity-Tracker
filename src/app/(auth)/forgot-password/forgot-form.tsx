@@ -6,7 +6,7 @@ import { forgotPasswordAction, type ForgotState } from "./actions";
 const INITIAL: ForgotState = { status: "idle" };
 
 const inputClass =
-  "w-full rounded-md border border-black/15 bg-white px-3 py-2 text-sm text-black outline-none focus:border-black/40 dark:border-white/15 dark:bg-black dark:text-zinc-50 dark:focus:border-white/40";
+  "w-full rounded-md border border-black/15 bg-white px-3 py-2 text-sm text-black focus:border-black/40 dark:border-white/15 dark:bg-black dark:text-zinc-50 dark:focus:border-white/40";
 
 export function ForgotForm() {
   const [state, formAction, pending] = useActionState(

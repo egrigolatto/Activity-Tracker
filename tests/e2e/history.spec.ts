@@ -92,7 +92,15 @@ test.describe("detalle e historial (Fase 6)", () => {
       .nth(0)
       .getByRole("button", { name: "Guardar comentario" })
       .click();
-    await expect(items.nth(0)).toContainText("contexto actualizado");
+    // esperar a que la edición cierre de verdad (el textarea contiene el
+    // draft y no prueba persistencia): recién ahí el comentario renderizado
+    // viene del servidor y es seguro recargar.
+    await expect(
+      items.nth(0).getByRole("button", { name: "Guardar comentario" }),
+    ).toBeHidden({ timeout: 15_000 });
+    await expect(items.nth(0).getByTestId("session-comment")).toHaveText(
+      "contexto actualizado",
+    );
     // persiste tras recargar
     await page.reload();
     await expect(page.getByTestId("history-item").nth(0)).toContainText(
