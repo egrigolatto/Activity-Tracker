@@ -1,8 +1,19 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
+  --background: #f6f6f4;
   --foreground: #171717;
+  color-scheme: light dark;
+}
+
+/* Foco de teclado visible y consistente en todo el sitio (RNF-14). */
+:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+::selection {
+  background: rgba(24, 24, 27, 0.14);
 }
 
 @theme inline {
@@ -14,13 +25,47 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --background: #09090b;
+    --foreground: #f4f4f5;
+  }
+
+  ::selection {
+    background: rgba(244, 244, 245, 0.18);
   }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  text-rendering: optimizeLegibility;
+}
+
+/* Halo muy sutil detrás del hero del landing (magnitud contenida, sin imagen). */
+.hero-glow {
+  background: radial-gradient(
+    60% 50% at 50% 0%,
+    rgba(24, 24, 27, 0.07),
+    transparent 70%
+  );
+}
+
+@media (prefers-color-scheme: dark) {
+  .hero-glow {
+    background: radial-gradient(
+      60% 50% at 50% 0%,
+      rgba(244, 244, 245, 0.09),
+      transparent 70%
+    );
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

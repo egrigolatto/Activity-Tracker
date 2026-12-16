@@ -49,7 +49,7 @@ export function ActivityForm({
           maxLength={120}
           defaultValue={initial.name}
           aria-invalid={Boolean(errorFor("name"))}
-          className="w-full rounded-md border border-black/15 bg-white px-3 py-2 text-sm outline-none focus:border-black/40 dark:border-white/15 dark:bg-black dark:focus:border-white/40"
+          className="w-full rounded-md border border-black/15 bg-white px-3 py-2 text-sm focus:border-black/40 dark:border-white/15 dark:bg-black dark:focus:border-white/40"
         />
         {errorFor("name") && (
           <p role="alert" className="text-sm text-red-600">
@@ -67,7 +67,7 @@ export function ActivityForm({
           name="categorySlug"
           required
           defaultValue={initial.categorySlug}
-          className="w-full rounded-md border border-black/15 bg-white px-3 py-2 text-sm outline-none focus:border-black/40 dark:border-white/15 dark:bg-black dark:focus:border-white/40"
+          className="w-full rounded-md border border-black/15 bg-white px-3 py-2 text-sm focus:border-black/40 dark:border-white/15 dark:bg-black dark:focus:border-white/40"
         >
           {categories.map((c) => (
             <option key={c.slug} value={c.slug}>
@@ -94,7 +94,7 @@ export function ActivityForm({
           maxLength={2000}
           defaultValue={initial.description}
           placeholder="Qué es, dónde quedó el trabajo, próximos pasos…"
-          className="w-full resize-y rounded-md border border-black/15 bg-white px-3 py-2 text-sm outline-none focus:border-black/40 dark:border-white/15 dark:bg-black dark:focus:border-white/40"
+          className="w-full resize-y rounded-md border border-black/15 bg-white px-3 py-2 text-sm focus:border-black/40 dark:border-white/15 dark:bg-black dark:focus:border-white/40"
         />
         {errorFor("description") && (
           <p role="alert" className="text-sm text-red-600">

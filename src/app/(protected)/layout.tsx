@@ -9,7 +9,7 @@ export default function ProtectedLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-dvh">
+    <div className="flex flex-1 flex-col">
       <Suspense fallback={null}>
         <OpenSessionBanner />
       </Suspense>

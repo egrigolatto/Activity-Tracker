@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AuthShell } from "@/components/auth-shell";
 import { ResetForm } from "./reset-form";
 
 export const metadata: Metadata = {
@@ -18,16 +19,13 @@ export default async function ResetPasswordPage({
   const { token } = await params;
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-6 p-6">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Nueva contraseña
-        </h1>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Al cambiarla se cierran todas tus sesiones abiertas.
-        </p>
-      </header>
+    <AuthShell
+      title="Nueva contraseña"
+      subtitle="Al cambiarla se cierran todas tus sesiones abiertas."
+      backHref="/login"
+      backLabel="Volver a iniciar sesión"
+    >
       <ResetForm token={token} />
-    </main>
+    </AuthShell>
   );
 }

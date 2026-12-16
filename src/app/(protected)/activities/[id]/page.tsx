@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { getActivityDetail } from "@/server/activity-history";
 import { getCurrentUser } from "@/server/authz";
 import { formatDuration } from "@/lib/history";
@@ -46,20 +47,18 @@ export default async function ActivityDetailPage({
   }));
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-10">
-      <p className="mb-4 text-sm">
-        <Link
-          href="/activities"
-          className="text-zinc-500 underline hover:text-zinc-800 dark:hover:text-zinc-200"
-        >
-          ← Mis actividades
-        </Link>
-      </p>
+    <main
+      id="main"
+      className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 sm:py-14"
+    >
+      <BackLink href="/activities" className="mb-6">
+        Volver a mis actividades
+      </BackLink>
 
       <header className="mb-8 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1
-            className="text-2xl font-semibold tracking-tight"
+            className="text-2xl font-semibold tracking-tight sm:text-3xl"
             data-testid="detail-name"
           >
             {detail.name}
@@ -87,7 +86,7 @@ export default async function ActivityDetailPage({
 
       <section aria-label="Métricas" className="mb-8">
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-xl border border-black/10 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-zinc-900">
+          <div className="rounded-2xl border border-black/[0.08] bg-white p-4 shadow-sm dark:border-white/10 dark:bg-zinc-900">
             <dt className="text-xs text-zinc-500">Última sesión</dt>
             <dd
               className="mt-1 font-medium tabular-nums"
@@ -98,7 +97,7 @@ export default async function ActivityDetailPage({
                 : "—"}
             </dd>
           </div>
-          <div className="rounded-xl border border-black/10 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-zinc-900">
+          <div className="rounded-2xl border border-black/[0.08] bg-white p-4 shadow-sm dark:border-white/10 dark:bg-zinc-900">
             <dt className="text-xs text-zinc-500">Inactividad</dt>
             <dd
               className="mt-1 font-medium tabular-nums"
@@ -109,7 +108,7 @@ export default async function ActivityDetailPage({
                 : daysLabel(metrics.daysSinceLastActivity)}
             </dd>
           </div>
-          <div className="rounded-xl border border-black/10 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-zinc-900">
+          <div className="rounded-2xl border border-black/[0.08] bg-white p-4 shadow-sm dark:border-white/10 dark:bg-zinc-900">
             <dt className="text-xs text-zinc-500">Tiempo total</dt>
             <dd
               className="mt-1 font-medium tabular-nums"
@@ -120,7 +119,7 @@ export default async function ActivityDetailPage({
                 : formatDuration(metrics.totalMs)}
             </dd>
           </div>
-          <div className="rounded-xl border border-black/10 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-zinc-900">
+          <div className="rounded-2xl border border-black/[0.08] bg-white p-4 shadow-sm dark:border-white/10 dark:bg-zinc-900">
             <dt className="text-xs text-zinc-500">Sesiones</dt>
             <dd
               className="mt-1 font-medium tabular-nums"

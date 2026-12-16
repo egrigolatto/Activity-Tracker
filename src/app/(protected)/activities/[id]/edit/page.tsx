@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { getActivity, listCategories } from "@/server/activity-service";
 import { getCurrentUser } from "@/server/authz";
 import { updateActivityAction } from "../../actions";
@@ -28,21 +29,29 @@ export default async function EditActivityPage({
   const categories = await listCategories();
 
   return (
-    <main className="mx-auto w-full max-w-lg px-4 py-10">
-      <h1 className="mb-6 text-2xl font-semibold tracking-tight">
+    <main
+      id="main"
+      className="mx-auto w-full max-w-lg px-4 py-10 sm:px-6 sm:py-14"
+    >
+      <BackLink href={`/activities/${activity.id}`} className="mb-6">
+        Volver al detalle
+      </BackLink>
+      <h1 className="mb-6 text-2xl font-semibold tracking-tight sm:text-3xl">
         Editar actividad
       </h1>
-      <ActivityForm
-        action={updateActivityAction}
-        categories={categories}
-        submitLabel="Guardar cambios"
-        initial={{
-          id: activity.id,
-          name: activity.name,
-          description: activity.description ?? "",
-          categorySlug: activity.categorySlug,
-        }}
-      />
+      <div className="rounded-2xl border border-black/[0.08] bg-white/85 p-6 shadow-sm backdrop-blur-sm sm:p-8 dark:border-white/10 dark:bg-zinc-900/70">
+        <ActivityForm
+          action={updateActivityAction}
+          categories={categories}
+          submitLabel="Guardar cambios"
+          initial={{
+            id: activity.id,
+            name: activity.name,
+            description: activity.description ?? "",
+            categorySlug: activity.categorySlug,
+          }}
+        />
+      </div>
     </main>
   );
 }

@@ -6,7 +6,6 @@
 // acelerador del display entre recargas (RNF-15: nunca es fuente de verdad).
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ActionOutcome, SessionDto } from "./actions";
 import {
@@ -372,23 +371,29 @@ export function TimerApp({
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           {activity.name} · {activity.categoryName}
         </p>
-        <div className="flex gap-2" role="radiogroup" aria-label="Modo">
+        <fieldset className="flex gap-2">
+          <legend className="sr-only">Modo</legend>
           {(["pomodoro", "custom"] as const).map((m) => (
-            <button
+            <label
               key={m}
-              role="radio"
-              aria-checked={mode === m}
-              onClick={() => setMode(m)}
-              className={`rounded-full px-4 py-1.5 text-sm font-medium ${
+              className={`cursor-pointer rounded-full px-4 py-1.5 text-sm font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-black has-[:focus-visible]:ring-offset-2 dark:has-[:focus-visible]:ring-white dark:has-[:focus-visible]:ring-offset-black ${
                 mode === m
                   ? "bg-black text-white dark:bg-white dark:text-black"
                   : "border border-black/15 hover:bg-black/5 dark:border-white/15 dark:hover:bg-white/10"
               }`}
             >
+              <input
+                type="radio"
+                name="timer-mode"
+                value={m}
+                checked={mode === m}
+                onChange={() => setMode(m)}
+                className="sr-only"
+              />
               {m === "pomodoro" ? "Pomodoro" : "Personalizado"}
-            </button>
+            </label>
           ))}
-        </div>
+        </fieldset>
         {mode === "pomodoro" ? (
           <div className="flex flex-wrap gap-4 text-sm">
             {(
@@ -465,13 +470,15 @@ export function TimerApp({
       <div className="text-center">
         <p className="text-sm uppercase tracking-wide text-zinc-500">{label}</p>
         <p
+          role="timer"
+          aria-label="Tiempo restante"
           className="mt-1 text-6xl font-semibold tabular-nums"
           data-testid="timer-clock"
         >
           {formatClock(left)}
         </p>
         {ui.mode === "pomodoro" && (
-          <div className="mt-3 flex justify-center gap-1.5" aria-label="ciclos">
+          <div className="mt-3 flex justify-center gap-1.5" aria-hidden="true">
             {Array.from({ length: ui.config.cycles }, (_, i) => (
               <span
                 key={i}
@@ -503,7 +510,7 @@ export function TimerApp({
         </button>
       </div>
       {finishOpen && (
-        <div className="space-y-3 rounded-xl border border-black/10 p-4 dark:border-white/10">
+        <div className="space-y-3 rounded-2xl border border-black/[0.08] bg-white/70 p-4 dark:border-white/10 dark:bg-zinc-900/60">
           <label className="block text-sm font-medium" htmlFor="comment">
             ¿Dónde quedaste? (opcional)
           </label>
@@ -541,11 +548,6 @@ export function TimerApp({
           {message}
         </p>
       )}
-      <p className="text-center">
-        <Link href="/dashboard" className="text-sm text-zinc-500 underline">
-          Volver al panel
-        </Link>
-      </p>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AuthShell } from "@/components/auth-shell";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = {
@@ -11,18 +12,17 @@ export default function LoginPage() {
     process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET,
   );
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-6 p-6">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Iniciar sesión
-        </h1>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          {googleEnabled
-            ? "Con email y contraseña o con tu cuenta de Google."
-            : "Con tu email y contraseña."}
-        </p>
-      </header>
+    <AuthShell
+      title="Iniciar sesión"
+      subtitle={
+        googleEnabled
+          ? "Con email y contraseña o con tu cuenta de Google."
+          : "Con tu email y contraseña."
+      }
+      backHref="/"
+      backLabel="Volver al inicio"
+    >
       <LoginForm googleEnabled={googleEnabled} />
-    </main>
+    </AuthShell>
   );
 }
