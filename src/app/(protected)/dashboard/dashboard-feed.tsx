@@ -1,12 +1,12 @@
-import { redirect } from "next/navigation";
 import Link from "next/link";
+import { SessionExpiredRedirect } from "@/components/session-expired-redirect";
 import { getDashboardActivities } from "@/server/dashboard";
 import { getCurrentUser } from "@/server/authz";
 import { DashboardCard } from "./dashboard-card";
 
 export async function DashboardFeed() {
   const user = await getCurrentUser();
-  if (!user) redirect("/login"); // línea fina; el proxy ya filtra (RNF-02/D-28)
+  if (!user) return <SessionExpiredRedirect />; // D-28: sin redirect en stream
   const items = await getDashboardActivities(user.id);
 
   if (items.length === 0) {

@@ -50,6 +50,19 @@ export async function loginAction(
     };
   }
 
+  // Segunda barrera por cuenta: evita fuerza bruta distribuida desde muchas IPs.
+  const accountLimit = await consumeRateLimit(
+    "login",
+    `account:${parsed.data.email}`,
+  );
+  if (!accountLimit.ok) {
+    return {
+      status: "error",
+      message: `Demasiados intentos. Probá de nuevo en ${Math.ceil(accountLimit.retryAfterSec / 60)} min.`,
+      email: typedEmail,
+    };
+  }
+
   try {
     await signIn("credentials", {
       email: parsed.data.email,

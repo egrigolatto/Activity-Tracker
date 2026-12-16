@@ -68,18 +68,23 @@ export function HistoryList({
     setPendingId(sessionId);
     setError(null);
     startTransition(async () => {
-      const r = await updateSessionCommentAction({
-        activityId,
-        sessionId,
-        comment: draft,
-      });
-      setPendingId(null);
-      if (!r.ok) {
-        setError(r.message);
-        return;
+      try {
+        const r = await updateSessionCommentAction({
+          activityId,
+          sessionId,
+          comment: draft,
+        });
+        if (!r.ok) {
+          setError(r.message);
+          return;
+        }
+        setEditingId(null);
+        router.refresh();
+      } catch {
+        setError("No se pudo guardar el comentario. Probá de nuevo.");
+      } finally {
+        setPendingId(null);
       }
-      setEditingId(null);
-      router.refresh();
     });
   }
 
@@ -87,14 +92,19 @@ export function HistoryList({
     setPendingId(sessionId);
     setError(null);
     startTransition(async () => {
-      const r = await deleteSessionAction({ activityId, sessionId });
-      setPendingId(null);
-      if (!r.ok) {
-        setError(r.message);
-        return;
+      try {
+        const r = await deleteSessionAction({ activityId, sessionId });
+        if (!r.ok) {
+          setError(r.message);
+          return;
+        }
+        setConfirmingId(null);
+        router.refresh();
+      } catch {
+        setError("No se pudo eliminar la sesión. Probá de nuevo.");
+      } finally {
+        setPendingId(null);
       }
-      setConfirmingId(null);
-      router.refresh();
     });
   }
 

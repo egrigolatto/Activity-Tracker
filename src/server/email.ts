@@ -15,22 +15,26 @@ const RESEND_ENDPOINT = "https://api.resend.com/emails";
 const DEFAULT_FROM = "Activity Tracker <onboarding@resend.dev>";
 
 export function isConsoleEmail(): boolean {
+  // En producción NUNCA se loguea el HTML (contiene el token de reset).
+  if (process.env.NODE_ENV === "production") return false;
   return process.env.EMAIL_ADAPTER === "console" || !process.env.RESEND_API_KEY;
 }
 
 export async function sendEmail(message: EmailMessage): Promise<void> {
   if (isConsoleEmail()) {
-    // Solo dev local: el link de reset es sensible, nunca loguear en prod.
     console.info(
       `[email:console] ${message.subject} → ${message.to}\n${message.html}`,
     );
     return;
   }
 
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) throw new Error("RESEND_API_KEY no configurada en producción");
+
   const res = await fetch(RESEND_ENDPOINT, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+      Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({

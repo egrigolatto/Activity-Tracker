@@ -1,7 +1,6 @@
 "use server";
 
 import { headers } from "next/headers";
-import { clientIpFromForwardedFor } from "@/lib/ip";
 import { loginSchema } from "@/lib/validations/auth";
 import { requestPasswordReset } from "@/server/password-reset";
 import { consumeRateLimit } from "@/server/rate-limit";
@@ -30,8 +29,8 @@ export async function forgotPasswordAction(
   }
   const email = parsed.data;
 
-  const ip = clientIpFromForwardedFor((await headers()).get("x-forwarded-for"));
-  const rl = await consumeRateLimit("reset", `${ip}|${email}`);
+  // D-29: el límite de reset es por email (normalizado), no por IP+email.
+  const rl = await consumeRateLimit("reset", email);
   if (!rl.ok) {
     return {
       status: "error",
@@ -41,9 +40,13 @@ export async function forgotPasswordAction(
 
   try {
     await requestPasswordReset(email, (await headers()).get("origin"));
-  } catch {
+  } catch (err) {
     // La caída de Resend no debe revelar si el email existe; el usuario
-    // reintenta y el servidor loguea el detalle.
+    // reintenta y el servidor registra el detalle (sin token ni HTML).
+    console.error(
+      "[forgot-password] fallo al procesar pedido:",
+      err instanceof Error ? err.message : err,
+    );
   }
   return {
     status: "sent",

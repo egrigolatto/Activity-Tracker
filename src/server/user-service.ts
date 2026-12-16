@@ -1,7 +1,7 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { users } from "@/db/schema";
+import { accounts, users } from "@/db/schema";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { registerSchema, type RegisterData } from "@/lib/validations/auth";
 
@@ -97,12 +97,12 @@ export async function verifyCredentials(
   sessionVersion: number;
 } | null> {
   const user = await findUserByEmail(email);
-  if (!user) {
-    // gasto equivalente de verificación para no revelar existencia del email
+  if (!user || !user.passwordHash) {
+    // Gasto equivalente de verificación para no revelar por timing si el email
+    // no existe o es una cuenta solo-Google (password_hash NULL).
     await verifyPassword(TIMING_SAFE_DUMMY_HASH, password);
     return null;
   }
-  // cuenta Google sin password → nunca match por credenciales
   const ok = await verifyPassword(user.passwordHash, password);
   if (!ok) return null;
   return {
@@ -111,6 +111,36 @@ export async function verifyCredentials(
     name: user.name,
     sessionVersion: user.sessionVersion,
   };
+}
+
+/**
+ * Política anti pre-hijacking (D-24): una cuenta local con contraseña y email
+ * sin verificar no se vincula automáticamente desde Google. Se permite si:
+ * - no existe usuario con ese email (primer ingreso Google),
+ * - el usuario ya tiene emailVerified (verificación futura),
+ * - es una cuenta solo-Google,
+ * - o ya existía un vínculo Google previo (compatibilidad).
+ */
+export async function isGoogleLinkAllowed(email: string): Promise<boolean> {
+  const normalized = email.trim().toLowerCase();
+  const [user] = await getDb()
+    .select({
+      id: users.id,
+      passwordHash: users.passwordHash,
+      emailVerified: users.emailVerified,
+    })
+    .from(users)
+    .where(eq(users.email, normalized))
+    .limit(1);
+  if (!user) return true;
+  if (user.emailVerified) return true;
+  if (!user.passwordHash) return true;
+  const [link] = await getDb()
+    .select({ userId: accounts.userId })
+    .from(accounts)
+    .where(and(eq(accounts.userId, user.id), eq(accounts.provider, "google")))
+    .limit(1);
+  return Boolean(link);
 }
 
 /**

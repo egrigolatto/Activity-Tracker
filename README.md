@@ -7,10 +7,11 @@ Aplicación web para gestionar y hacer seguimiento de actividades personales (pr
 ## Características
 
 - Cuentas propias con registro por **email/contraseña (argon2id)** o **Google OAuth**; datos totalmente aislados por usuario.
-- Sesiones JWE con revocación server-side (`sessionVersion`) y recuperación de contraseña por email (Resend).
+- Sesiones JWE con revocación server-side (`sessionVersion`): cambiar contraseña o cerrar sesión revoca también copias robadas del token; recuperación de contraseña por email (Resend).
 - Gestión de actividades con categorías predefinidas y estados (`active` / `paused` / `completed` / `archived`).
 - Dashboard con orden automático por días sin actividad e indicadores de inactividad (umbrales configurables).
-- Temporizador **Pomodoro** y **personalizado**, con sesiones tolerantes a cortes del navegador: servidor autoritativo por timestamps + reconciliación (los descansos y pausas nunca cuentan).
+- Temporizador **Pomodoro** y **personalizado**, con sesiones tolerantes a cortes del navegador: servidor autoritativo por timestamps, estado de fase/ciclo persistido (`timer_state`) reconstruible sin `localStorage` y reconciliación D-05 (los descansos y pausas nunca cuentan).
+- Sonido opcional de fin de fase en el navegador (Web Audio API sintetizada, sin assets), con tonos distintos para concentración, descanso y objetivo personalizado, y preferencia persistida.
 - Historial de sesiones con comentarios para retomar el contexto, y tiempo total por actividad siempre calculado (sin datos derivados almacenados).
 - Rate limiting por BD en login/registro/reset y headers de seguridad básicos; los recursos ajenos nunca se exponen (404).
 - Interfaz responsive con header, footer y logo propios, retorno a la página padre en cada vista y accesibilidad básica.
@@ -49,9 +50,9 @@ pnpm dev                     # http://localhost:3000
 ## Uso rápido
 
 1. Creá una cuenta en `/register` (email/contraseña o Google) o iniciá sesión en `/login`.
-2. En **Mis actividades** creá una actividad con su categoría; podés pausarla, completarla, archivarla o reactivarla.
-3. El **Panel** muestra tus actividades activas ordenadas por antigüedad y los días sin actividad; las más abandonadas aparecen primero.
-4. Desde **▶ Trabajar ahora / Trabajar** abrís el temporizador: elegí Pomodoro (25/5/15/4 configurable) o una duración personalizada. Si cerrás o recargás la pestaña, la corrida se reconcilia: ≤ 5 min continúa; más tiempo queda *interrumpida* para confirmar los minutos o descartarla.
+2. En **Mis actividades** creá una actividad con su categoría; podés pausarla, completarla, archivarla o reactivarla (si intentás trabajar en una no activa, el temporizador ofrece reactivarla en el acto).
+3. El **Panel** muestra tus actividades activas ordenadas por antigüedad y los días sin actividad; las más abandonadas aparecen primero. Las actividades sin sesiones se muestran en gris como “Sin sesiones”.
+4. Desde **▶ Trabajar ahora / Trabajar** abrís el temporizador: elegí Pomodoro (25/5/15/4 configurable) o una duración personalizada. Al terminar una fase suena un aviso (se puede apagar con el toggle). Si cerrás o recargás la pestaña, la corrida se reconcilia: ≤ 5 min continúa; más tiempo queda *interrumpida* para confirmar los minutos o descartarla.
 5. Al finalizar podés dejar un comentario de dónde quedaste. El detalle de cada actividad muestra el historial; desde ahí podés editar comentarios o eliminar sesiones y los totales se recalculan.
 6. En **Mi cuenta** podés cerrar sesión; la recuperación de contraseña está disponible desde el login.
 
@@ -61,8 +62,8 @@ pnpm dev                     # http://localhost:3000
 | --- | --- |
 | `pnpm dev` / `pnpm build` / `pnpm start` | Desarrollo, build, servidor de producción |
 | `pnpm lint` / `pnpm typecheck` / `pnpm format` | Quality gates (también en CI: GitHub Actions) |
-| `pnpm test` / `pnpm test:coverage` | Vitest (unit + integración, 117 passed + 1 skip; umbral 100 % de ramas en `session-time`) |
-| `pnpm test:e2e` | Playwright (34 e2e: desktop + viewport móvil; levanta build propio) |
+| `pnpm test` / `pnpm test:coverage` | Vitest (unit + integración, 150 passed + 1 skip; umbral 100 % de ramas en `session-time`) |
+| `pnpm test:e2e` | Playwright (42 e2e: escritorio + specs móviles en Pixel 7; levanta build propio) |
 | `pnpm db:generate` / `db:migrate` / `db:seed` / `db:studio` | Migraciones, seed de categorías y studio Drizzle |
 
 ## Modelo de datos (resumen)

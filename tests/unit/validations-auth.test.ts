@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { registerSchema } from "@/lib/validations/auth";
+import { loginSchema, registerSchema } from "@/lib/validations/auth";
 
 describe("registerSchema (RF-01)", () => {
   const valid = {
@@ -39,6 +39,21 @@ describe("registerSchema (RF-01)", () => {
     expect(
       registerSchema.safeParse({ ...valid, password: "correcta123" }).success,
     ).toBe(true);
+  });
+
+  it("login acota largo de email y contraseña (RNF-04)", () => {
+    expect(
+      loginSchema.safeParse({
+        email: `${"a".repeat(250)}@example.com`,
+        password: "x",
+      }).success,
+    ).toBe(false);
+    expect(
+      loginSchema.safeParse({
+        email: "ana@example.com",
+        password: "x".repeat(129),
+      }).success,
+    ).toBe(false);
   });
 
   it("nombre vacío pasa a undefined (campos opcionales del form)", () => {

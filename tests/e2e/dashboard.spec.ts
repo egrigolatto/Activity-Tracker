@@ -46,12 +46,10 @@ test.describe("dashboard (Fase 4, D-18 sin sesiones)", () => {
     await expect(cards.nth(0).getByText("Antigua F4")).toBeVisible();
     await expect(cards.nth(2).getByText("Nueva F4")).toBeVisible();
 
-    // chips de nivel por umbrales 7/21 (D-13, RF-17)
-    await expect(cards.nth(0).locator('[data-level="red"]')).toBeVisible();
-    await expect(cards.nth(1).locator('[data-level="yellow"]')).toBeVisible();
-    await expect(cards.nth(2).locator('[data-level="green"]')).toBeVisible();
-
-    // badge "sin sesiones" (RN-D2/RF-15) presente en todas en F4
+    // Sin sesiones: chip gris/none (D-13/RF-17) y badge explícito (RN-D2/RF-15)
+    for (let i = 0; i < 3; i++) {
+      await expect(cards.nth(i).locator('[data-level="none"]')).toBeVisible();
+    }
     await expect(page.getByTestId("sin-sesiones").first()).toBeVisible();
     await expect(page.getByTestId("sin-sesiones")).toHaveCount(3);
   });

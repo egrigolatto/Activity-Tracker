@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { activities, focusIntervals, sessions } from "@/db/schema";
 import {
+  adjustIntervalsToTotal,
   DEFAULT_TOLERANCE_MS,
   effectiveMs,
   finalizeSession,
@@ -11,6 +12,11 @@ import {
   type IntervalView,
 } from "@/lib/session-time";
 import { POMODORO_DEFAULTS, type PomodoroConfig } from "@/lib/pomodoro-config";
+import { nextPhase, phaseDurationMs } from "@/lib/pomodoro-machine";
+import {
+  parseTimerState,
+  type SessionTimerState,
+} from "@/lib/session-timer-state";
 
 // Motor de sesiones (Fase 5). Reglas: RN-07..13, D-05/D-07/D-11/D-17.
 // Todo el cálculo temporal delega en session-time (puro, 100 % ramas); acá se
@@ -48,6 +54,7 @@ export type SessionView = {
   endedAt: Date | null;
   comment: string | null;
   pomodoroConfig: PomodoroConfig | null;
+  timerState: SessionTimerState | null;
   intervals: IntervalView[];
   /** ms efectivos hasta ahora (ahora = lastKnownNow de los datos) */
   totalMs: number;
@@ -60,6 +67,7 @@ export type SessionError = {
     | "not_found"
     | "activity_not_active"
     | "session_open_exists"
+    | "session_interrupted"
     | "invalid_state";
   message?: string;
 };
@@ -99,6 +107,7 @@ async function loadView(
     endedAt: row.endedAt,
     comment: row.comment,
     pomodoroConfig: (row.pomodoroConfig as PomodoroConfig | null) ?? null,
+    timerState: parseTimerState(row.timerState),
     intervals: ivs,
     // para sesiones cerradas el total es exacto; para abiertas, hasta el
     // último timestamp conocido (la UI proyecta el "ahora" local aparte).
@@ -106,13 +115,101 @@ async function loadView(
   };
 }
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 async function findOwned(userId: string, sessionId: string) {
+  if (!UUID_RE.test(sessionId)) return null;
   const [row] = await getDb()
     .select()
     .from(sessions)
     .where(and(eq(sessions.id, sessionId), eq(sessions.userId, userId)))
     .limit(1);
   return row ?? null;
+}
+
+type SessionRow = typeof sessions.$inferSelect;
+
+function configOf(row: SessionRow): PomodoroConfig {
+  return (row.pomodoroConfig as PomodoroConfig | null) ?? POMODORO_DEFAULTS;
+}
+
+const interruptedError = (): SessionError => ({
+  ok: false,
+  error: "session_interrupted",
+  message:
+    "La sesión se interrumpió por una ausencia larga. Confirmá el tiempo real.",
+});
+
+/**
+ * Estado operativo de la fila: usa el persistido o reconstruye uno razonable
+ * para sesiones creadas antes de la columna timer_state.
+ */
+function resolveTimerState(
+  row: SessionRow,
+  intervals: IntervalRow[],
+): SessionTimerState {
+  const stored = parseTimerState(row.timerState);
+  if (stored) return stored;
+  const config = configOf(row);
+  const open = intervals.find((i) => i.endedAt === null) ?? null;
+  const cycle = Math.max(
+    1,
+    intervals.filter((i) => i.endedAt !== null).length + (open ? 1 : 0),
+  );
+  if (open) {
+    return {
+      phase: "focus",
+      cycle,
+      paused: false,
+      deadlineAt: open.startedAt.getTime() + phaseDurationMs("focus", config),
+      pausedRemainingMs: 0,
+    };
+  }
+  return {
+    phase: "focus",
+    cycle,
+    paused: true,
+    deadlineAt: null,
+    pausedRemainingMs: phaseDurationMs("focus", config),
+  };
+}
+
+/**
+ * Guard D-05 para acciones directas (pausar/reanudar/avanzar/finalizar): si
+ * la sesión running no pausada lleva >tolerancia sin señal de vida, la marca
+ * interrupted con el crédito topado en lugar de acreditar el wall-clock.
+ */
+async function interruptIfStale(
+  row: SessionRow,
+  state: SessionTimerState,
+  intervals: IntervalRow[],
+  now: Date,
+  toleranceMs: number = DEFAULT_TOLERANCE_MS,
+): Promise<boolean> {
+  if (state.paused) return false;
+  const open = intervals.find((i) => i.endedAt === null) ?? null;
+  const lastAliveMs = Math.max(
+    open?.startedAt.getTime() ?? 0,
+    row.lastSeenAt.getTime(),
+  );
+  if (now.getTime() - lastAliveMs <= toleranceMs) return false;
+  const closedAt = open ? new Date(lastAliveMs + toleranceMs) : null;
+  await getDb().transaction(async (tx) => {
+    if (open && closedAt) {
+      await tx
+        .update(focusIntervals)
+        .set({ endedAt: closedAt })
+        .where(
+          and(eq(focusIntervals.id, open.id), isNull(focusIntervals.endedAt)),
+        );
+    }
+    await tx
+      .update(sessions)
+      .set({ status: "interrupted", lastSeenAt: now })
+      .where(and(eq(sessions.id, row.id), eq(sessions.userId, row.userId)));
+  });
+  return true;
 }
 
 /** Inicia corrida: actividad propia y `active` (RF-26/D-10), sin otra abierta (RN-11). */
@@ -147,6 +244,14 @@ export async function startSession(
       message: "La actividad debe estar activa para registrar sesiones.",
     };
   }
+  const chosenConfig = parsed.data.config ?? POMODORO_DEFAULTS;
+  const initialTimerState: SessionTimerState = {
+    phase: "focus",
+    cycle: 1,
+    paused: false,
+    deadlineAt: now.getTime() + phaseDurationMs("focus", chosenConfig),
+    pausedRemainingMs: 0,
+  };
   try {
     const [row] = await getDb().transaction(async (tx) => {
       const [created] = await tx
@@ -159,10 +264,11 @@ export async function startSession(
           status: "running",
           startedAt: now,
           lastSeenAt: now,
-          pomodoroConfig:
-            parsed.data.mode === "pomodoro"
-              ? (parsed.data.config ?? POMODORO_DEFAULTS)
-              : null,
+          // Snapshot de duraciones para ambos modos: Personalizado usa
+          // focusMin como duración objetivo y debe sobrevivir a la pérdida
+          // del snapshot local (D-05/RNF-15).
+          pomodoroConfig: chosenConfig,
+          timerState: initialTimerState,
         })
         .returning();
       await tx
@@ -173,6 +279,16 @@ export async function startSession(
     return { ok: true, data: await loadView(row) };
   } catch (e) {
     if (isUniqueViolation(e)) {
+      // D-11: reintento del mismo uuid de cliente → devolver la sesión ya
+      // creada en vez de reportar una sesión abierta falsa.
+      const existing = await findOwned(userId, parsed.data.id);
+      if (
+        existing?.status === "running" &&
+        existing.activityId === parsed.data.activityId &&
+        existing.mode === parsed.data.mode
+      ) {
+        return { ok: true, data: await loadView(existing) };
+      }
       // RN-11: carrera ganada por otra transacción o sesión ya abierta
       return {
         ok: false,
@@ -184,7 +300,7 @@ export async function startSession(
   }
 }
 
-/** Cierra el intervalo abierto = pausa O inicio de descanso (RN-07/08: hueco). */
+/** Pausa manual (o idempotente): cierra el foco abierto y congela el restante. */
 export async function pauseFocusing(
   userId: string,
   sessionId: string,
@@ -193,19 +309,50 @@ export async function pauseFocusing(
   const row = await findOwned(userId, sessionId);
   if (!row) return { ok: false, error: "not_found" };
   if (row.status !== "running") return { ok: false, error: "invalid_state" };
-  await getDb()
-    .update(focusIntervals)
-    .set({ endedAt: now })
-    .where(
-      and(
-        eq(focusIntervals.sessionId, sessionId),
-        isNull(focusIntervals.endedAt),
-      ),
-    );
-  return { ok: true, data: await loadView(row) };
+  const intervals = await getIntervals(sessionId);
+  const state = resolveTimerState(row, intervals);
+  if (await interruptIfStale(row, state, intervals, now)) {
+    return interruptedError();
+  }
+  const remaining = state.paused
+    ? state.pausedRemainingMs
+    : state.deadlineAt !== null
+      ? Math.max(0, state.deadlineAt - now.getTime())
+      : state.pausedRemainingMs;
+  const nextState: SessionTimerState = state.paused
+    ? state
+    : {
+        ...state,
+        paused: true,
+        deadlineAt: null,
+        pausedRemainingMs: remaining,
+      };
+  await getDb().transaction(async (tx) => {
+    await tx
+      .update(focusIntervals)
+      .set({ endedAt: now })
+      .where(
+        and(
+          eq(focusIntervals.sessionId, sessionId),
+          isNull(focusIntervals.endedAt),
+        ),
+      );
+    await tx
+      .update(sessions)
+      .set({ timerState: nextState, lastSeenAt: now })
+      .where(
+        and(
+          eq(sessions.id, sessionId),
+          eq(sessions.userId, userId),
+          eq(sessions.status, "running"),
+        ),
+      );
+  });
+  const fresh = await findOwned(userId, sessionId);
+  return { ok: true, data: await loadView(fresh!) };
 }
 
-/** Reabre intervalo de concentración (reanuda o termina descanso). */
+/** Reanuda una fase pausada (focus o descanso); no transiciona de fase. */
 export async function resumeFocusing(
   userId: string,
   sessionId: string,
@@ -214,27 +361,116 @@ export async function resumeFocusing(
   const row = await findOwned(userId, sessionId);
   if (!row) return { ok: false, error: "not_found" };
   if (row.status !== "running") return { ok: false, error: "invalid_state" };
-  const open = await getDb()
-    .select({ id: focusIntervals.id })
-    .from(focusIntervals)
-    .where(
-      and(
-        eq(focusIntervals.sessionId, sessionId),
-        isNull(focusIntervals.endedAt),
-      ),
-    )
-    .limit(1);
-  if (open.length === 0) {
-    try {
+  const intervals = await getIntervals(sessionId);
+  const state = resolveTimerState(row, intervals);
+  if (!state.paused) {
+    if (await interruptIfStale(row, state, intervals, now)) {
+      return interruptedError();
+    }
+    // Idempotencia: si ya estaba corriendo, solo renueva la señal de vida.
+    if (state.phase === "focus" && !intervals.some((i) => i.endedAt === null)) {
       await getDb()
         .insert(focusIntervals)
-        .values({ sessionId, startedAt: now });
-    } catch (e) {
-      if (!isUniqueViolation(e)) throw e; // ya había uno abierto: idempotente
+        .values({ sessionId, startedAt: now })
+        .onConflictDoNothing();
     }
+    await touchLastSeen(userId, sessionId, now);
+    const fresh = await findOwned(userId, sessionId);
+    return { ok: true, data: await loadView(fresh!) };
   }
-  await touchLastSeen(userId, sessionId, now);
-  return { ok: true, data: await loadView(row) };
+  const nextState: SessionTimerState = {
+    ...state,
+    paused: false,
+    deadlineAt: now.getTime() + state.pausedRemainingMs,
+    pausedRemainingMs: 0,
+  };
+  await getDb().transaction(async (tx) => {
+    if (state.phase === "focus" && !intervals.some((i) => i.endedAt === null)) {
+      await tx
+        .insert(focusIntervals)
+        .values({ sessionId, startedAt: now })
+        .onConflictDoNothing();
+    }
+    await tx
+      .update(sessions)
+      .set({ timerState: nextState, lastSeenAt: now })
+      .where(
+        and(
+          eq(sessions.id, sessionId),
+          eq(sessions.userId, userId),
+          eq(sessions.status, "running"),
+        ),
+      );
+  });
+  const fresh = await findOwned(userId, sessionId);
+  return { ok: true, data: await loadView(fresh!) };
+}
+
+/**
+ * Transición automática de fase Pomodoro (fin de concentración o de descanso).
+ * El servidor calcula la próxima fase con la máquina pura y persiste el nuevo
+ * timerState. Al cerrar un foco vencido usa el deadline (si el tick llegó
+ * tarde dentro de la tolerancia), no el wall-clock completo.
+ */
+export async function advanceTimerPhase(
+  userId: string,
+  sessionId: string,
+  now: Date = new Date(),
+): Promise<SessionResult<SessionView>> {
+  const row = await findOwned(userId, sessionId);
+  if (!row) return { ok: false, error: "not_found" };
+  if (row.status !== "running") return { ok: false, error: "invalid_state" };
+  if (row.mode !== "pomodoro") return { ok: false, error: "invalid_state" };
+  const intervals = await getIntervals(sessionId);
+  const state = resolveTimerState(row, intervals);
+  if (state.paused) return { ok: false, error: "invalid_state" };
+  if (await interruptIfStale(row, state, intervals, now)) {
+    return interruptedError();
+  }
+  const config = configOf(row);
+  const next = nextPhase({ phase: state.phase, cycle: state.cycle }, config);
+  const nextState: SessionTimerState = {
+    phase: next.phase,
+    cycle: next.cycle,
+    paused: false,
+    deadlineAt: now.getTime() + phaseDurationMs(next.phase, config),
+    pausedRemainingMs: 0,
+  };
+  const open = intervals.find((i) => i.endedAt === null) ?? null;
+  await getDb().transaction(async (tx) => {
+    if (state.phase === "focus") {
+      if (open) {
+        const deadline = state.deadlineAt ?? now.getTime();
+        const closeAtMs = Math.min(
+          now.getTime(),
+          Math.max(open.startedAt.getTime(), deadline),
+        );
+        await tx
+          .update(focusIntervals)
+          .set({ endedAt: new Date(closeAtMs) })
+          .where(
+            and(eq(focusIntervals.id, open.id), isNull(focusIntervals.endedAt)),
+          );
+      }
+    } else if (!open) {
+      await tx
+        .insert(focusIntervals)
+        .values({ sessionId, startedAt: now })
+        .onConflictDoNothing();
+    }
+    await tx
+      .update(sessions)
+      .set({ timerState: nextState, lastSeenAt: now })
+      .where(
+        and(
+          eq(sessions.id, sessionId),
+          eq(sessions.userId, userId),
+          eq(sessions.status, "running"),
+        ),
+      );
+  });
+  const fresh = await findOwned(userId, sessionId);
+  return { ok: true, data: await loadView(fresh!) };
 }
 
 /** Sesión abierta del usuario (running o interrupted), para banner/timer. */
@@ -271,7 +507,6 @@ export async function reconcileOpenSession(
   if (open.status !== "running")
     return { ok: true, data: open, reconciled: false };
   const openInterval = open.intervals.find((i) => i.endedAt === null);
-  if (!openInterval) return { ok: true, data: open, reconciled: false };
 
   // señal de vida = max(inicio del intervalo abierto, último keepalive)
   const [meta] = await getDb()
@@ -279,11 +514,37 @@ export async function reconcileOpenSession(
     .from(sessions)
     .where(eq(sessions.id, open.id))
     .limit(1);
+  const lastSeen = meta?.ls ?? open.startedAt;
+
+  if (!openInterval) {
+    // Sesiones legacy sin timerState: comportamiento previo.
+    if (!open.timerState) {
+      return { ok: true, data: open, reconciled: false };
+    }
+    // Pausa manual: no se interrumpe por ausencia; el usuario decide retomar.
+    if (open.timerState.paused) {
+      return { ok: true, data: open, reconciled: false };
+    }
+    // Descanso en curso sin intervalo abierto: se interrumpe solo si hubo
+    // ausencia larga sin señal de vida.
+    const lastAlive = new Date(
+      Math.max(open.startedAt.getTime(), lastSeen.getTime()),
+    );
+    const outcome = reconcileOpenInterval(lastAlive, now, toleranceMs);
+    if (outcome.kind === "continue") {
+      await touchLastSeen(userId, open.id, now);
+      return { ok: true, data: open, reconciled: false };
+    }
+    await getDb()
+      .update(sessions)
+      .set({ status: "interrupted", lastSeenAt: now })
+      .where(eq(sessions.id, open.id));
+    const row = await findOwned(userId, open.id);
+    return { ok: true, data: await loadView(row!), reconciled: true };
+  }
+
   const lastAlive = new Date(
-    Math.max(
-      openInterval.startedAt.getTime(),
-      meta?.ls?.getTime() ?? openInterval.startedAt.getTime(),
-    ),
+    Math.max(openInterval.startedAt.getTime(), lastSeen.getTime()),
   );
   const outcome = reconcileOpenInterval(lastAlive, now, toleranceMs);
   if (outcome.kind === "continue") {
@@ -314,10 +575,17 @@ export async function touchLastSeen(
   sessionId: string,
   now: Date = new Date(),
 ): Promise<void> {
+  if (!UUID_RE.test(sessionId)) return;
   await getDb()
     .update(sessions)
     .set({ lastSeenAt: now })
-    .where(and(eq(sessions.id, sessionId), eq(sessions.userId, userId)));
+    .where(
+      and(
+        eq(sessions.id, sessionId),
+        eq(sessions.userId, userId),
+        eq(sessions.status, "running"),
+      ),
+    );
 }
 
 /**
@@ -336,9 +604,18 @@ export async function finishSession(
 > {
   const row = await findOwned(userId, sessionId);
   if (!row) return { ok: false, error: "not_found" };
+  if (row.status === "completed") {
+    // D-11: reintento del mismo guardado tras perder la respuesta → éxito
+    return { ok: true, saved: true, data: await loadView(row) };
+  }
   if (row.status !== "running") return { ok: false, error: "invalid_state" };
 
-  const result = finalizeSession(await getIntervals(sessionId), now);
+  const intervals = await getIntervals(sessionId);
+  const state = resolveTimerState(row, intervals);
+  if (await interruptIfStale(row, state, intervals, now)) {
+    return interruptedError();
+  }
+  const result = finalizeSession(intervals, now);
   if (!result.saveable || result.totalMs === 0) {
     // D-07: sin concentración efectiva no hay registro (ni huérfano ni 0s)
     await getDb().delete(sessions).where(eq(sessions.id, sessionId));
@@ -406,45 +683,69 @@ export async function resolveInterruptedSession(
   }
 
   const intervals = await getIntervals(row.id);
-  const counted = effectiveMs(intervals, now);
-  let finalIntervals = intervals;
-  if (
-    parsed.data.confirmedMinutes !== undefined &&
-    parsed.data.confirmedMinutes !== Math.round(counted / 60_000)
-  ) {
+  let finalIntervals: IntervalView[] = intervals;
+  if (parsed.data.confirmedMinutes !== undefined) {
     const desiredMs = parsed.data.confirmedMinutes * 60_000;
-    const delta = desiredMs - counted;
-    const lastIdx = intervals.length - 1;
-    if (lastIdx >= 0) {
-      finalIntervals = intervals.map((i, idx) =>
-        idx === lastIdx
-          ? {
-              ...i,
-              endedAt: new Date((i.endedAt ?? i.startedAt).getTime() + delta),
-            }
-          : i,
-      );
-      if (effectiveMs(finalIntervals, now) <= 0) {
-        await getDb().delete(sessions).where(eq(sessions.id, row.id));
-        return { ok: true, data: null }; // confirmó 0 → equivale a descartar
-      }
+    if (desiredMs === 0) {
+      await getDb().delete(sessions).where(eq(sessions.id, row.id));
+      return { ok: true, data: null }; // confirmó 0 → equivale a descartar
     }
+    const earliestStart = intervals.reduce(
+      (min, interval) => Math.min(min, interval.startedAt.getTime()),
+      row.startedAt.getTime(),
+    );
+    const elapsedMs = now.getTime() - earliestStart;
+    if (desiredMs > elapsedMs) {
+      return {
+        ok: false,
+        error: "invalid_input",
+        message:
+          "Los minutos confirmados no pueden superar el tiempo transcurrido desde el inicio de la sesión.",
+      };
+    }
+    finalIntervals = adjustIntervalsToTotal(intervals, desiredMs);
+    const last = finalIntervals[finalIntervals.length - 1];
+    if (last?.endedAt && last.endedAt.getTime() > now.getTime()) {
+      return {
+        ok: false,
+        error: "invalid_input",
+        message:
+          "Los minutos confirmados no pueden superar el tiempo transcurrido desde el inicio de la sesión.",
+      };
+    }
+  }
+  // D-07: sin tiempo efectivo no se guarda registro (cubre intervals vacíos y
+  // confirmaciones en 0 aunque haya intervalos previos).
+  if (effectiveMs(finalIntervals, now) <= 0) {
+    await getDb().delete(sessions).where(eq(sessions.id, row.id));
+    return { ok: true, data: null };
   }
 
   await getDb().transaction(async (tx) => {
-    // persistir el ajuste sobre el último intervalo (por PK: determinista)
-    const last = finalIntervals[finalIntervals.length - 1] as
-      IntervalRow | undefined;
-    const original = intervals[intervals.length - 1];
-    if (
-      last?.endedAt &&
-      original?.endedAt &&
-      last.endedAt.getTime() !== original.endedAt.getTime()
-    ) {
-      await tx
-        .update(focusIntervals)
-        .set({ endedAt: last.endedAt })
-        .where(eq(focusIntervals.id, last.id));
+    // Persistir los ajustes por PK (recorte desde el final / extensión del
+    // último). Un intervalo recortado a 0 se elimina para no dejar filas
+    // vacías ni duraciones negativas en las agregaciones SQL.
+    for (let idx = 0; idx < finalIntervals.length; idx++) {
+      const original = intervals[idx];
+      const next = finalIntervals[idx];
+      if (!original || !next) continue;
+      const prevEnd = original.endedAt?.getTime() ?? null;
+      const nextEnd = next.endedAt?.getTime() ?? null;
+      if (prevEnd === nextEnd) continue;
+      if (
+        !next.endedAt ||
+        nextEnd === null ||
+        nextEnd <= original.startedAt.getTime()
+      ) {
+        await tx
+          .delete(focusIntervals)
+          .where(eq(focusIntervals.id, original.id));
+      } else {
+        await tx
+          .update(focusIntervals)
+          .set({ endedAt: next.endedAt })
+          .where(eq(focusIntervals.id, original.id));
+      }
     }
     await tx
       .update(sessions)

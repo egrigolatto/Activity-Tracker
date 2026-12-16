@@ -8,6 +8,8 @@ import { inactivityLevel, type InactivityLevel } from "@/lib/inactivity";
 export type HistorySessionLike = {
   startedAt: Date;
   endedAt: Date | null;
+  /** fin del último intervalo de foco; si falta, cae a endedAt/startedAt */
+  lastActivityAt?: Date | null;
   totalMs: number;
 };
 
@@ -21,8 +23,9 @@ export type HistoryMetrics = {
 
 /**
  * Resumen derivado del historial de sesiones completadas. La "última sesión"
- * es el máximo `endedAt` (o `startedAt` si faltara); sin sesiones, nivel `none`
- * y días 0 (RN-D2), igual que el dashboard.
+ * es el máximo fin de intervalo de foco (RN-03); si la fuente no lo expone,
+ * cae a `endedAt`/`startedAt`. Sin sesiones el nivel es `none` (gris, RF-17/
+ * D-13), pero los días se calculan desde la creación para el orden (RN-D2).
  */
 export function summarizeHistory(
   sessions: HistorySessionLike[],
@@ -33,12 +36,12 @@ export function summarizeHistory(
   let lastSessionAt: Date | null = null;
   for (const s of sessions) {
     totalMs += s.totalMs;
-    const at = s.endedAt ?? s.startedAt;
+    const at = s.lastActivityAt ?? s.endedAt ?? s.startedAt;
     if (lastSessionAt === null || at.getTime() > lastSessionAt.getTime()) {
       lastSessionAt = at;
     }
   }
-  const { level, days } = inactivityLevel(
+  const { level: computedLevel, days } = inactivityLevel(
     lastSessionAt ?? activityCreatedAt,
     now,
   );
@@ -47,7 +50,7 @@ export function summarizeHistory(
     totalMs,
     lastSessionAt,
     daysSinceLastActivity: days,
-    level,
+    level: lastSessionAt === null ? "none" : computedLevel,
   };
 }
 
@@ -55,7 +58,7 @@ export function summarizeHistory(
 export function formatDuration(ms: number): string {
   if (ms < 60_000) {
     const secs = Math.round(Math.max(0, ms) / 1000);
-    return `${secs} s`;
+    return secs >= 60 ? "1 min" : `${secs} s`;
   }
   const totalMin = Math.round(ms / 60_000);
   const h = Math.floor(totalMin / 60);

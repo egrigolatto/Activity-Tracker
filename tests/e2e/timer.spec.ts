@@ -175,4 +175,82 @@ test.describe("temporizador (Fase 5, e2e corazón)", () => {
     await expect(panel).toBeHidden({ timeout: 30_000 });
     expect(await sessionCount(userId)).toBe(1); // solo la completed anterior
   });
+
+  test("sin snapshot local, el servidor reconstruye la duración personalizada", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const { activityId } = await loginWithTimer(page, "Timer Reconstruir");
+
+    await page.goto(`/timer/${activityId}`);
+    await page.getByRole("radio", { name: "Personalizado" }).check({
+      force: true,
+    });
+    await page.getByLabel("Duración (min)").fill("90");
+    await page.getByRole("button", { name: /Iniciar/ }).click();
+    await expect(page.getByTestId("timer-active")).toBeVisible({
+      timeout: 30_000,
+    });
+
+    // Simula otro navegador/storage limpio: sin snapshot, manda timer_state.
+    await page.evaluate(() => localStorage.removeItem("at:timer"));
+    await page.reload({ waitUntil: "load" });
+    await expect(page.getByTestId("timer-active")).toBeVisible({
+      timeout: 30_000,
+    });
+    const clock = await page.getByTestId("timer-clock").textContent();
+    expect(clock).toMatch(/^(89|90):\d{2}$/);
+  });
+
+  test("ausencia larga + pausar sin recargar interrumpe con crédito topado (D-05)", async ({
+    page,
+  }) => {
+    test.setTimeout(150_000);
+    const { userId, activityId } = await loginWithTimer(
+      page,
+      "Timer Ausencia Pausa",
+    );
+
+    await page.goto(`/timer/${activityId}`);
+    await page.getByRole("button", { name: /Iniciar/ }).click();
+    await expect(page.getByTestId("timer-active")).toBeVisible({
+      timeout: 30_000,
+    });
+    await backdateSessionLastSeen(userId, 120);
+    await page.getByRole("button", { name: "Pausar" }).click();
+    await expect(page.getByTestId("interrupted-panel")).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(page.getByText(/Se acreditaron 5 min/)).toBeVisible();
+    expect(await lastSessionStatus(userId)).toBe("interrupted");
+  });
+
+  test("actividad pausada ofrece reactivarla en el temporizador (RF-26)", async ({
+    page,
+  }) => {
+    test.setTimeout(150_000);
+    const { activityId } = await loginWithTimer(page, "Timer Reactivar");
+
+    await page.goto("/activities");
+    const card = page
+      .getByRole("listitem")
+      .filter({ hasText: "Timer Reactivar" });
+    await card.getByRole("button", { name: "Pausar" }).click();
+    await expect(card.getByText("Pausada", { exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
+
+    await page.goto(`/timer/${activityId}`);
+    await expect(page.getByTestId("timer-inactive")).toBeVisible({
+      timeout: 30_000,
+    });
+    await page.getByRole("button", { name: "Reactivar actividad" }).click();
+    await expect(page.getByRole("button", { name: /Iniciar/ })).toBeVisible({
+      timeout: 30_000,
+    });
+    await page.getByRole("button", { name: /Iniciar/ }).click();
+    await expect(page.getByTestId("timer-active")).toBeVisible({
+      timeout: 30_000,
+    });
+  });
 });

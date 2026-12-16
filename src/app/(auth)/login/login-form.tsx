@@ -29,8 +29,9 @@ function AuthNotice() {
         role="alert"
         className="rounded-md border border-red-600/30 bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200"
       >
-        No se pudo completar el ingreso con Google. Intentá de nuevo o usá tu
-        contraseña.
+        No se pudo completar el ingreso con Google. Si ya tenés una cuenta con
+        contraseña, iniciá sesión con ella o recuperala desde «¿Olvidaste tu
+        contraseña?».
       </p>
     );
   }

@@ -4,7 +4,7 @@ import Google from "next-auth/providers/google";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
 import { getDb } from "@/db";
 import { accounts, users } from "@/db/schema";
-import { verifyCredentials } from "@/server/user-service";
+import { isGoogleLinkAllowed, verifyCredentials } from "@/server/user-service";
 import { isGoogleEmailVerified } from "@/lib/authz-google";
 import { hydrateJwtToken } from "@/lib/auth-jwt";
 
@@ -68,8 +68,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       : []),
   ],
   callbacks: {
-    signIn({ account, profile }) {
-      if (account?.provider === "google") return isGoogleEmailVerified(profile);
+    async signIn({ account, profile }) {
+      if (account?.provider === "google") {
+        if (!isGoogleEmailVerified(profile)) return false;
+        const email = typeof profile?.email === "string" ? profile.email : "";
+        if (!email) return false;
+        return isGoogleLinkAllowed(email);
+      }
       return true;
     },
     jwt({ token, user }) {

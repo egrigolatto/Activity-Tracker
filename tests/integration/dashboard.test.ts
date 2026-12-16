@@ -71,8 +71,10 @@ describe.skipIf(!hasDb)("getDashboardActivities", () => {
     const dash = await getDashboardActivities(userId, now);
     expect(dash.map((d) => d.name)).toEqual(["Vieja", "Nueva"]); // oldest first, sin la pausada (RN-06)
     expect(dash[0].daysSinceLastActivity).toBe(30);
-    expect(dash[0].level).toBe("red"); // >21 (D-13)
-    expect(dash[1].level).toBe("green"); // ≤7
+    // Sin sesiones el nivel es gris/none (D-13/RF-17); los días desde creación
+    // se conservan para explicar el orden (RN-D2).
+    expect(dash[0].level).toBe("none");
+    expect(dash[1].level).toBe("none");
     expect(dash[0].lastSessionAt).toBeNull(); // F4: sin sesiones (D-18)
     expect(dash[0].totalMs).toBe(0);
   });

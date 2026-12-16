@@ -5,18 +5,28 @@
 // un countdown con setInterval, (3) conserva un snapshot en localStorage como
 // acelerador del display entre recargas (RNF-15: nunca es fuente de verdad).
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useRouter } from "next/navigation";
 import type { ActionOutcome, SessionDto } from "./actions";
 import {
+  advanceTimerPhaseAction,
   finishTimerAction,
   keepAliveTimerAction,
   pauseTimerAction,
+  reactivateTimerActivityAction,
   reconcileTimerAction,
   resolveInterruptedAction,
   resumeTimerAction,
   startTimerAction,
 } from "./actions";
+import type { ActivityStatus } from "@/lib/validations/activity";
+import { STATUS_LABELS } from "@/lib/labels";
 import type { PomodoroConfig } from "@/lib/pomodoro-config";
 import {
   formatClock,
@@ -26,8 +36,29 @@ import {
   type Phase,
 } from "@/lib/pomodoro-machine";
 import { POMODORO_DEFAULTS } from "@/lib/pomodoro-config";
+import {
+  readTimerSoundEnabled,
+  subscribeTimerSoundPreference,
+  timerAudio,
+  writeTimerSoundEnabled,
+} from "@/lib/timer-sound";
 
 const SNAPSHOT_KEY = "at:timer";
+const CONNECTION_ERROR = "No se pudo conectar con el servidor. Probá de nuevo.";
+// Límites alineados con session-service/startSchema para no aceptar en la UI
+// configuraciones que el servidor va a rechazar.
+const POMODORO_BOUNDS = {
+  focusMin: { min: 1, max: 600 },
+  shortMin: { min: 0, max: 120 },
+  longMin: { min: 0, max: 240 },
+  cycles: { min: 1, max: 20 },
+} as const;
+
+function clampInt(raw: string, min: number, max: number): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return min;
+  return Math.min(max, Math.max(min, Math.round(n)));
+}
 
 type UiState = {
   sessionId: string;
@@ -38,22 +69,47 @@ type UiState = {
   deadlineAt: number | null;
   paused: boolean;
   pausedRemaining: number;
+  customDone: boolean;
 };
 
 type Snapshot = UiState & { savedAt: number };
 
 function deriveFromServer(s: SessionDto): UiState {
   const config = s.pomodoroConfig ?? { ...POMODORO_DEFAULTS };
+  const ts = s.timerState;
+  if (ts) {
+    const customDone =
+      s.mode === "custom" &&
+      !ts.paused &&
+      ts.deadlineAt !== null &&
+      Date.now() >= ts.deadlineAt;
+    return {
+      sessionId: s.id,
+      mode: s.mode,
+      config,
+      phase: ts.phase,
+      cycle: ts.cycle,
+      deadlineAt: ts.paused ? null : ts.deadlineAt,
+      paused: ts.paused,
+      pausedRemaining: ts.pausedRemainingMs,
+      customDone,
+    };
+  }
+  // Fallback para sesiones legacy sin timer_state persistido.
   const open = s.intervals.find((i) => i.endedAt === null);
   const lastClosed = [...s.intervals].reverse().find((i) => i.endedAt);
   const phase: Phase = "focus";
   const deadlineAt = open
     ? open.startedAt + phaseDurationMs("focus", config)
     : null;
-  const pausedRemaining =
+  const lastDuration =
     !open && lastClosed?.endedAt
-      ? phaseDurationMs("focus", config) // sin señal de pausa: se muestra congelado
-      : phaseDurationMs("focus", config);
+      ? Math.max(0, lastClosed.endedAt - lastClosed.startedAt)
+      : 0;
+  const pausedRemaining = Math.max(
+    0,
+    phaseDurationMs("focus", config) - lastDuration,
+  );
   return {
     sessionId: s.id,
     mode: s.mode,
@@ -63,6 +119,7 @@ function deriveFromServer(s: SessionDto): UiState {
     deadlineAt,
     paused: !open,
     pausedRemaining,
+    customDone: false,
   };
 }
 
@@ -70,10 +127,18 @@ export function TimerApp({
   activity,
   initialSession,
 }: {
-  activity: { id: string; name: string; categoryName: string };
+  activity: {
+    id: string;
+    name: string;
+    categoryName: string;
+    status: ActivityStatus;
+  };
   initialSession: SessionDto | null;
 }) {
   const router = useRouter();
+  const [activityStatus, setActivityStatus] = useState<ActivityStatus>(
+    activity.status,
+  );
   const [ui, setUi] = useState<UiState | null>(() => {
     if (initialSession?.status === "running") {
       const snap = readSnapshot();
@@ -93,6 +158,25 @@ export function TimerApp({
   const [message, setMessage] = useState<string | null>(null);
   const [confirmedMin, setConfirmedMin] = useState("");
   const busy = useRef(false);
+  const armedDeadlineRef = useRef<number | null>(null);
+  const notifiedDeadlineRef = useRef<number | null>(null);
+  const advancingDeadlineRef = useRef<number | null>(null);
+  const soundEnabled = useSyncExternalStore(
+    subscribeTimerSoundPreference,
+    readTimerSoundEnabled,
+    () => true,
+  );
+  const soundEnabledRef = useRef(soundEnabled);
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+  }, [soundEnabled]);
+  function handleSoundEnabledChange(enabled: boolean) {
+    soundEnabledRef.current = enabled;
+    writeTimerSoundEnabled(enabled);
+    // Activar el toggle es un gesto del usuario: si hay una corrida en curso,
+    // desbloquea el audio para que el próximo fin de fase no quede mudo.
+    if (enabled) timerAudio.unlock();
+  }
 
   // --- snapshot (acelerador de display) ---
   useEffect(() => {
@@ -107,15 +191,21 @@ export function TimerApp({
     return () => clearInterval(id);
   }, [ui, ui?.paused]);
 
-  // --- señal de vida al servidor (~45 s): recargas no parten la corrida,
-  // suspensión larga sí la marca interrupted (D-05) ---
+  // --- señal de vida + reconciliación D-05 (~45 s): recargas no parten la
+  // corrida, suspensión larga sí la marca interrupted aunque la pestaña haya
+  // quedado visible ---
   const activeSessionId = ui?.sessionId ?? null;
   useEffect(() => {
     if (!activeSessionId) return;
-    const id = setInterval(
-      () => void keepAliveTimerAction(activeSessionId),
-      45_000,
-    );
+    const id = setInterval(() => {
+      void keepAliveTimerAction(activeSessionId).then((r) => {
+        if (!r.ok) return;
+        if (r.data?.status === "interrupted") {
+          setInterrupted(r.data);
+          setUi(null);
+        }
+      });
+    }, 45_000);
     return () => clearInterval(id);
   }, [activeSessionId]);
 
@@ -156,51 +246,72 @@ export function TimerApp({
   const callServer = useCallback(
     async (fn: () => Promise<ActionOutcome<unknown>>): Promise<boolean> => {
       for (let i = 0; i < 2; i++) {
-        const r = await fn();
-        if (r.ok) return true;
-        if (r.error !== "unauthenticated") {
-          setMessage(mapError(r));
-          return false;
+        try {
+          const r = await fn();
+          if (r.ok) return true;
+          if (r.error !== "unauthenticated") {
+            setMessage(mapError(r));
+            if (r.error === "session_interrupted") void refresh();
+            return false;
+          }
+          if (i === 1) {
+            setMessage(mapError({ error: "unauthenticated" }));
+            return false;
+          }
+        } catch {
+          if (i === 1) {
+            setMessage(CONNECTION_ERROR);
+            return false;
+          }
         }
         await new Promise((res) => setTimeout(res, 500));
       }
       return false;
     },
-    [],
+    [refresh],
   );
 
   // --- arranque ---
   async function handleStart() {
     if (busy.current || ui || interrupted) return;
     busy.current = true;
+    // Desbloqueo de audio dentro del gesto del usuario (Iniciar). Si el
+    // sonido está apagado no se crea ni reanuda ningún contexto.
+    if (soundEnabledRef.current) timerAudio.unlock();
     const id = crypto.randomUUID(); // D-11: id de cliente, idempotencia
     const chosen =
       mode === "pomodoro"
         ? cfg
         : { ...POMODORO_DEFAULTS, focusMin: cfg.customMin };
-    const r = await startTimerAction({
-      id,
-      activityId: activity.id,
-      mode,
-      config: chosen,
-    });
-    busy.current = false;
-    if (!r.ok) {
-      setMessage(mapError(r));
-      return;
+    try {
+      const r = await startTimerAction({
+        id,
+        activityId: activity.id,
+        mode,
+        config: chosen,
+      });
+      if (!r.ok) {
+        setMessage(mapError(r));
+        return;
+      }
+      setInterrupted(null);
+      setUi({
+        sessionId: id,
+        mode,
+        config: chosen,
+        phase: "focus",
+        cycle: 1,
+        deadlineAt: Date.now() + phaseDurationMs("focus", chosen),
+        paused: false,
+        pausedRemaining: 0,
+        customDone: false,
+      });
+      setMessage(null);
+    } catch {
+      setMessage(CONNECTION_ERROR);
+    } finally {
+      busy.current = false;
     }
-    setInterrupted(null);
-    setUi({
-      sessionId: id,
-      mode,
-      config: chosen,
-      phase: "focus",
-      cycle: 1,
-      deadlineAt: Date.now() + phaseDurationMs("focus", chosen),
-      paused: false,
-      pausedRemaining: 0,
-    });
-    setMessage(null);
   }
 
   // --- avance de fase al vencer (solo pomodoro) ---
@@ -211,11 +322,24 @@ export function TimerApp({
         state.config,
       );
       const ok = await callServer(() =>
-        state.phase === "focus"
-          ? pauseTimerAction(state.sessionId)
-          : resumeTimerAction(state.sessionId),
+        advanceTimerPhaseAction(state.sessionId),
       );
       if (!ok) return;
+      // Un solo chime por deadline: solo suena si vimos el deadline antes de
+      // vencer (armed) y nunca se avisó; reabrir con el deadline ya vencido
+      // no arma el aviso, así que no suena retroactivamente.
+      const deadline = state.deadlineAt;
+      const shouldChime =
+        deadline !== null &&
+        armedDeadlineRef.current === deadline &&
+        notifiedDeadlineRef.current !== deadline;
+      if (deadline !== null) {
+        armedDeadlineRef.current = null;
+        notifiedDeadlineRef.current = deadline;
+      }
+      if (shouldChime && soundEnabledRef.current) {
+        timerAudio.play(state.phase === "focus" ? "focus-end" : "break-end");
+      }
       setUi({
         ...state,
         phase: nxt.phase,
@@ -229,82 +353,153 @@ export function TimerApp({
   );
 
   useEffect(() => {
-    if (!ui || ui.paused || ui.deadlineAt === null) return;
-    if (now < ui.deadlineAt) return;
-    if (ui.mode === "custom") return; // custom no auto-termina (finalización manual)
+    if (!ui || ui.paused || ui.deadlineAt === null) {
+      armedDeadlineRef.current = null;
+      return;
+    }
+    if (now < ui.deadlineAt) {
+      // Deadline observado antes de vencer: habilita el aviso natural. Si la
+      // página se abre con el deadline ya vencido (recarga/ausencia), nunca
+      // se arma y no suena retroactivamente.
+      armedDeadlineRef.current = ui.deadlineAt;
+      return;
+    }
+    if (ui.mode === "custom") {
+      if (ui.customDone) return;
+      const shouldChime =
+        armedDeadlineRef.current === ui.deadlineAt &&
+        notifiedDeadlineRef.current !== ui.deadlineAt;
+      armedDeadlineRef.current = null;
+      notifiedDeadlineRef.current = ui.deadlineAt;
+      if (shouldChime && soundEnabledRef.current) {
+        timerAudio.play("custom-target");
+      }
+      // Personalizado no auto-termina: solo marca el estado visible y suena
+      // una vez; la sesión sigue abierta hasta que el usuario finalice.
+      Promise.resolve().then(() =>
+        setUi((prev) =>
+          prev && prev.sessionId === ui.sessionId
+            ? { ...prev, customDone: true }
+            : prev,
+        ),
+      );
+      return;
+    }
+    // Un solo avance en vuelo por deadline: si el servidor tarda más que un
+    // tick del reloj, no se dispara otra transición (ni otro chime) con el
+    // mismo estado vencido. El ref se libera al terminar para permitir reintento.
+    if (advancingDeadlineRef.current === ui.deadlineAt) return;
+    advancingDeadlineRef.current = ui.deadlineAt;
+    const deadline = ui.deadlineAt;
     // diferido un microtask: la transición es efecto del reloj vencido, no del
     // render en sí (evita el setState síncrono dentro del effect — React Compiler)
-    Promise.resolve().then(() => advancePhase(ui));
+    Promise.resolve()
+      .then(() => advancePhase(ui))
+      .finally(() => {
+        if (advancingDeadlineRef.current === deadline) {
+          advancingDeadlineRef.current = null;
+        }
+      });
   }, [now, ui, advancePhase]);
 
   // --- pausa / reanudar manuales ---
   async function handleTogglePause() {
-    if (!ui) return;
-    if (ui.paused) {
-      if (ui.phase === "focus") {
+    if (!ui || (ui.mode === "custom" && ui.customDone)) return;
+    try {
+      if (ui.paused) {
+        // Reanudar también es gesto de usuario: desbloquea el audio si hace falta.
+        if (soundEnabledRef.current) timerAudio.unlock();
         const ok = await callServer(() => resumeTimerAction(ui.sessionId));
         if (!ok) return;
-      }
-      setUi({
-        ...ui,
-        paused: false,
-        deadlineAt: Date.now() + ui.pausedRemaining,
-        pausedRemaining: 0,
-      });
-    } else {
-      if (ui.phase === "focus") {
+        setUi({
+          ...ui,
+          paused: false,
+          deadlineAt: Date.now() + ui.pausedRemaining,
+          pausedRemaining: 0,
+        });
+      } else {
         const ok = await callServer(() => pauseTimerAction(ui.sessionId));
         if (!ok) return;
+        setUi({
+          ...ui,
+          paused: true,
+          pausedRemaining: remainingMs(ui, Date.now(), ui.pausedRemaining),
+          deadlineAt: null,
+        });
       }
-      setUi({
-        ...ui,
-        paused: true,
-        pausedRemaining: remainingMs(ui, Date.now(), ui.pausedRemaining),
-        deadlineAt: null,
-      });
+    } catch {
+      setMessage(CONNECTION_ERROR);
+    }
+  }
+
+  // --- reactivar actividad (RF-26/D-10) ---
+  async function handleReactivate() {
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      const r = await reactivateTimerActivityAction(activity.id);
+      if (!r.ok) {
+        setMessage(mapError(r));
+        return;
+      }
+      setActivityStatus("active");
+      setMessage(null);
+    } catch {
+      setMessage(CONNECTION_ERROR);
+    } finally {
+      busy.current = false;
     }
   }
 
   // --- finalizar ---
   async function handleFinish() {
     if (!ui) return;
-    const r = await finishTimerAction(ui.sessionId, comment);
-    if (!r.ok) {
-      setMessage(mapError(r));
-      return;
+    try {
+      const r = await finishTimerAction(ui.sessionId, comment);
+      if (!r.ok) {
+        setMessage(mapError(r));
+        if (r.error === "session_interrupted") void refresh();
+        return;
+      }
+      setFinishOpen(false);
+      clearSnapshot();
+      if (!r.data.saved) {
+        setMessage(
+          "Sin tiempo efectivo de concentración: la sesión no se registró. (D-07)",
+        );
+        setUi(null);
+        return;
+      }
+      router.push("/dashboard");
+    } catch {
+      setMessage(CONNECTION_ERROR);
     }
-    setFinishOpen(false);
-    clearSnapshot();
-    if (!r.data.saved) {
-      setMessage(
-        "Sin tiempo efectivo de concentración: la sesión no se registró. (D-07)",
-      );
-      setUi(null);
-      return;
-    }
-    router.push("/dashboard");
   }
 
   // --- resolución de interrumpida (D-05/D-17) ---
   async function handleResolve(choice: "save" | "discard") {
     if (!interrupted) return;
-    const r = await resolveInterruptedAction({
-      sessionId: interrupted.id,
-      choice,
-      confirmedMinutes:
-        choice === "save" && confirmedMin !== ""
-          ? Number(confirmedMin)
-          : undefined,
-      comment: comment.trim() || undefined,
-    });
-    if (!r.ok) {
-      setMessage(mapError(r));
-      return;
+    try {
+      const r = await resolveInterruptedAction({
+        sessionId: interrupted.id,
+        choice,
+        confirmedMinutes:
+          choice === "save" && confirmedMin !== ""
+            ? Number(confirmedMin)
+            : undefined,
+        comment: comment.trim() || undefined,
+      });
+      if (!r.ok) {
+        setMessage(mapError(r));
+        return;
+      }
+      setInterrupted(null);
+      setComment("");
+      setConfirmedMin("");
+      router.refresh();
+    } catch {
+      setMessage(CONNECTION_ERROR);
     }
-    setInterrupted(null);
-    setComment("");
-    setConfirmedMin("");
-    router.refresh();
   }
 
   // ---------- render ----------
@@ -339,6 +534,8 @@ export function TimerApp({
           </label>
           <input
             placeholder="Comentario (dónde quedaste)"
+            aria-label="Comentario (dónde quedaste)"
+            maxLength={2000}
             value={comment}
             onChange={(e) => setComment(e.target.value)}
             className="min-w-40 flex-1 rounded border border-black/15 bg-white px-2 py-1 text-sm dark:border-white/20 dark:bg-black"
@@ -366,6 +563,30 @@ export function TimerApp({
   }
 
   if (!ui) {
+    if (activityStatus !== "active") {
+      return (
+        <div className="space-y-4" data-testid="timer-inactive">
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            {activity.name} · {activity.categoryName}
+          </p>
+          <p className="text-sm">
+            La actividad está {STATUS_LABELS[activityStatus].toLowerCase()}.
+            Reactivala para iniciar el temporizador.
+          </p>
+          <button
+            onClick={() => void handleReactivate()}
+            className="w-full rounded-full bg-black px-5 py-3 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-60 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+          >
+            Reactivar actividad
+          </button>
+          {message && (
+            <p role="alert" className="text-sm text-red-600">
+              {message}
+            </p>
+          )}
+        </div>
+      );
+    }
     return (
       <div className="space-y-5">
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
@@ -408,14 +629,18 @@ export function TimerApp({
                 {label}
                 <input
                   type="number"
-                  min={key === "cycles" ? 1 : 0}
-                  max={600}
+                  min={POMODORO_BOUNDS[key].min}
+                  max={POMODORO_BOUNDS[key].max}
                   className={inputCls}
                   value={cfg[key]}
                   onChange={(e) =>
                     setCfg({
                       ...cfg,
-                      [key]: Math.max(0, Number(e.target.value) || 0),
+                      [key]: clampInt(
+                        e.target.value,
+                        POMODORO_BOUNDS[key].min,
+                        POMODORO_BOUNDS[key].max,
+                      ),
                     })
                   }
                 />
@@ -434,12 +659,16 @@ export function TimerApp({
               onChange={(e) =>
                 setCfg({
                   ...cfg,
-                  customMin: Math.max(1, Number(e.target.value) || 1),
+                  customMin: clampInt(e.target.value, 1, 600),
                 })
               }
             />
           </label>
         )}
+        <SoundToggle
+          checked={soundEnabled}
+          onChange={handleSoundEnabledChange}
+        />
         <button
           onClick={() => void handleStart()}
           className="w-full rounded-full bg-black px-5 py-3 text-sm font-medium text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
@@ -494,11 +723,21 @@ export function TimerApp({
             ))}
           </div>
         )}
+        {ui.mode === "custom" && ui.customDone && (
+          <p
+            role="status"
+            data-testid="custom-time-up"
+            className="mt-2 text-sm font-medium text-emerald-700 dark:text-emerald-400"
+          >
+            Tiempo cumplido
+          </p>
+        )}
       </div>
       <div className="flex justify-center gap-3">
         <button
           onClick={() => void handleTogglePause()}
-          className="rounded-full border border-black/15 px-5 py-2 text-sm font-medium hover:bg-black/5 dark:border-white/15 dark:hover:bg-white/10"
+          disabled={ui.mode === "custom" && ui.customDone}
+          className="rounded-full border border-black/15 px-5 py-2 text-sm font-medium hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/15 dark:hover:bg-white/10"
         >
           {ui.paused ? "Reanudar" : "Pausar"}
         </button>
@@ -508,6 +747,12 @@ export function TimerApp({
         >
           Finalizar
         </button>
+      </div>
+      <div className="flex justify-center">
+        <SoundToggle
+          checked={soundEnabled}
+          onChange={handleSoundEnabledChange}
+        />
       </div>
       {finishOpen && (
         <div className="space-y-3 rounded-2xl border border-black/[0.08] bg-white/70 p-4 dark:border-white/10 dark:bg-zinc-900/60">
@@ -552,12 +797,34 @@ export function TimerApp({
   );
 }
 
+function SoundToggle({
+  checked,
+  onChange,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="h-4 w-4 accent-black dark:accent-white"
+      />
+      Sonido al terminar fase
+    </label>
+  );
+}
+
 function readSnapshot(): Snapshot | null {
   try {
     const raw = localStorage.getItem(SNAPSHOT_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Snapshot;
-    return typeof parsed?.sessionId === "string" ? parsed : null;
+    if (typeof parsed?.sessionId !== "string") return null;
+    // Snapshots previos al sonido/estado "Tiempo cumplido" no traen customDone.
+    return { ...parsed, customDone: parsed.customDone === true };
   } catch {
     return null;
   }
@@ -587,6 +854,8 @@ function mapError(r: { error: string; message?: string }): string {
       return "Reactivá la actividad para poder trabajar en ella.";
     case "not_found":
       return "La sesión o la actividad ya no existe.";
+    case "session_interrupted":
+      return "La sesión se interrumpió por una ausencia larga. Confirmá el tiempo real.";
     case "unauthenticated":
       return "Tu sesión expiró. Volvé a iniciar sesión.";
     default:

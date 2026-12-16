@@ -25,8 +25,9 @@ export default async function TimerPage({
   if (!activity) notFound();
 
   const open = await getOpenSession(user.id);
-  if (open && open.activityId !== activity.id && open.status === "running") {
-    // RN-11: hay otra corrida activa → se indica, no se duplica
+  if (open && open.activityId !== activity.id) {
+    // RN-11: hay otra corrida abierta (running o interrupted) → resolverla
+    // siempre en su propia actividad, nunca bajo el nombre de esta.
     redirect(`/timer/${open.activityId}`);
   }
 
@@ -47,6 +48,7 @@ export default async function TimerPage({
             id: activity.id,
             name: activity.name,
             categoryName: activity.categoryName,
+            status: activity.status,
           }}
           initialSession={open ? toSessionDto(open) : null}
         />

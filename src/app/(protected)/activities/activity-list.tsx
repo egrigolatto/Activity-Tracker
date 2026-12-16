@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { SessionExpiredRedirect } from "@/components/session-expired-redirect";
 import { listActivities } from "@/server/activity-service";
 import { getCurrentUser } from "@/server/authz";
 import { ActivityCard } from "./activity-card";
 
 export async function ActivityList() {
   const user = await getCurrentUser();
-  if (!user) redirect("/login"); // proxy ya filtra; esto es la línea fina (RNF-02)
+  if (!user) return <SessionExpiredRedirect />; // D-28: sin redirect en stream
 
   const activities = await listActivities(user.id);
 

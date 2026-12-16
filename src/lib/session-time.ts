@@ -24,6 +24,46 @@ export function effectiveMs(intervals: IntervalView[], now: Date): number {
   return total;
 }
 
+/**
+ * Ajusta el total efectivo de una lista de intervalos al total confirmado por
+ * el usuario tras una interrupción (D-05). Si sobran minutos recorta desde el
+ * final (nunca produce intervalos negativos); si faltan, extiende el último
+ * intervalo. La validez temporal contra `now` se valida en el servicio.
+ */
+export function adjustIntervalsToTotal(
+  intervals: IntervalView[],
+  desiredMs: number,
+): IntervalView[] {
+  if (intervals.length === 0) return [];
+  const target = Math.max(0, desiredMs);
+  const durations = intervals.map((i) =>
+    Math.max(0, (i.endedAt ?? i.startedAt).getTime() - i.startedAt.getTime()),
+  );
+  const current = durations.reduce((sum, duration) => sum + duration, 0);
+  if (target === current) return intervals.map((i) => ({ ...i }));
+  if (target > current) {
+    const extra = target - current;
+    const lastIdx = intervals.length - 1;
+    return intervals.map((interval, idx) => {
+      if (idx !== lastIdx) return { ...interval };
+      const end = (interval.endedAt ?? interval.startedAt).getTime();
+      return { ...interval, endedAt: new Date(end + extra) };
+    });
+  }
+  let excess = current - target;
+  const result = intervals.map((i) => ({ ...i }));
+  for (let idx = result.length - 1; idx >= 0 && excess > 0; idx--) {
+    const interval = result[idx];
+    const end = (interval.endedAt ?? interval.startedAt).getTime();
+    const duration = Math.max(0, end - interval.startedAt.getTime());
+    if (duration === 0) continue;
+    const cut = Math.min(duration, excess);
+    excess -= cut;
+    result[idx] = { ...interval, endedAt: new Date(end - cut) };
+  }
+  return result;
+}
+
 export type ReconcileOutcome =
   | { kind: "continue" }
   | {
