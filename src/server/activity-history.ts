@@ -16,6 +16,8 @@ export type HistorySession = {
   mode: "pomodoro" | "custom";
   startedAt: Date;
   endedAt: Date | null;
+  /** fin del último intervalo de foco (RN-03: fecha de última actividad) */
+  lastActivityAt: Date | null;
   comment: string | null;
   /** ms efectivos = Σ intervalos cerrados de la sesión */
   totalMs: number;
@@ -43,8 +45,9 @@ export async function getActivityDetail(
       mode: sessions.mode,
       startedAt: sessions.startedAt,
       endedAt: sessions.endedAt,
+      lastActivityAt: sql<Date | null>`max(${focusIntervals.endedAt})`,
       comment: sessions.comment,
-      totalMs: sql<number>`coalesce(sum(extract(epoch from (${focusIntervals.endedAt} - ${focusIntervals.startedAt})) * 1000) filter (where ${focusIntervals.endedAt} is not null), 0)`,
+      totalMs: sql<number>`coalesce(sum(greatest(extract(epoch from (${focusIntervals.endedAt} - ${focusIntervals.startedAt})), 0) * 1000) filter (where ${focusIntervals.endedAt} is not null), 0)`,
       intervalCount: sql<number>`count(${focusIntervals.id}) filter (where ${focusIntervals.endedAt} is not null)`,
     })
     .from(sessions)
@@ -65,15 +68,25 @@ export async function getActivityDetail(
     )
     .orderBy(desc(sessions.startedAt));
 
-  const history: HistorySession[] = rows.map((r) => ({
-    id: r.id,
-    mode: r.mode,
-    startedAt: r.startedAt,
-    endedAt: r.endedAt,
-    comment: r.comment,
-    totalMs: Number(r.totalMs),
-    intervalCount: Number(r.intervalCount),
-  }));
+  const history: HistorySession[] = rows.map((r) => {
+    const rawLast = r.lastActivityAt;
+    const lastActivityAt =
+      rawLast == null
+        ? null
+        : rawLast instanceof Date
+          ? rawLast
+          : new Date(rawLast);
+    return {
+      id: r.id,
+      mode: r.mode,
+      startedAt: r.startedAt,
+      endedAt: r.endedAt,
+      lastActivityAt,
+      comment: r.comment,
+      totalMs: Number(r.totalMs),
+      intervalCount: Number(r.intervalCount),
+    };
+  });
 
   const metrics = summarizeHistory(history, activity.createdAt, now);
   return { ...activity, metrics, history };

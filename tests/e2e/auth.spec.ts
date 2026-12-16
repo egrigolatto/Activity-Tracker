@@ -37,12 +37,30 @@ test.describe("registro + login + logout (RF-01/02/03)", () => {
     await expect(page).toHaveURL(/\/account$/);
     await expect(page.getByText(email)).toBeVisible();
 
+    // copia del JWE antes de logout: debe quedar revocada por sessionVersion
+    const cookiesBefore = await page.context().cookies();
+    const sessionCookie = cookiesBefore.find(
+      (c) => c.name === "authjs.session-token",
+    );
+    expect(sessionCookie).toBeTruthy();
+
     await page.getByRole("button", { name: "Cerrar sesión" }).click();
     await expect(page).toHaveURL(/\/login/);
 
     // tras logout, /account ya no es accesible
     await page.goto("/account");
     await expect(page).toHaveURL(/\/login/);
+
+    // incluso reinyectando el JWE viejo, el logout lo revocó en el servidor
+    await page.context().addCookies([
+      {
+        name: "authjs.session-token",
+        value: sessionCookie!.value,
+        url: "http://localhost:3000",
+      },
+    ]);
+    await page.goto("/account");
+    await expect(page).toHaveURL(/\/login/, { timeout: 10_000 });
   });
 
   test("email duplicado se rechaza en el formulario", async ({ page }) => {
@@ -65,6 +83,26 @@ test.describe("registro + login + logout (RF-01/02/03)", () => {
       .getByRole("button", { name: "Crear cuenta", exact: true })
       .click();
     await expect(page.getByText("ya está registrado")).toBeVisible();
+  });
+
+  test("cookie de sesión corrupta no produce 500 y se trata como anónimo", async ({
+    page,
+    context,
+  }) => {
+    await context.addCookies([
+      {
+        name: "authjs.session-token",
+        value: "esto-no-es-un-jwe",
+        url: "http://localhost:3000",
+      },
+    ]);
+    const res = await page.goto("/login");
+    expect(res?.status()).toBe(200);
+    await expect(
+      page.getByRole("heading", { name: "Iniciar sesión" }),
+    ).toBeVisible();
+    await page.goto("/dashboard");
+    await expect(page).toHaveURL(/\/login/);
   });
 
   test("credenciales inválidas no autentican", async ({ page }) => {
@@ -117,6 +155,36 @@ test.describe("revocación por sessionVersion (D-22, RF-03)", () => {
     await page.goto("/account");
     await expect(page.getByText(email)).toHaveCount(0);
     await expect(page).toHaveURL(/\/login/, { timeout: 10_000 });
+  });
+
+  test("rutas privadas con sesión revocada cierran sesión sin loop (D-28)", async ({
+    page,
+  }) => {
+    test.setTimeout(150_000);
+    const email = emailFor("revoke-routes");
+    await page.goto("/register");
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Contraseña").fill(E2E_PASSWORD);
+    await page
+      .getByRole("button", { name: "Crear cuenta", exact: true })
+      .click();
+    await expect(
+      page.getByText("Cuenta creada", { exact: false }),
+    ).toBeVisible();
+
+    for (const path of ["/dashboard", "/activities", "/activities/new"]) {
+      await page.goto("/login");
+      await page.getByLabel("Email").fill(email);
+      await page.getByLabel("Contraseña").fill(E2E_PASSWORD);
+      await page.getByRole("button", { name: "Entrar" }).click();
+      await page.waitForURL(/\/account$/);
+      await bumpSessionVersion(email);
+      await page.goto(path);
+      await expect(page).toHaveURL(/\/login/, { timeout: 10_000 });
+      await expect(
+        page.getByRole("heading", { name: "Iniciar sesión" }),
+      ).toBeVisible();
+    }
   });
 });
 

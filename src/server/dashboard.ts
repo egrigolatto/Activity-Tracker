@@ -53,7 +53,10 @@ export async function getDashboardActivities(
         max(fi.ended_at) AS last_at,
         count(DISTINCT s.id)::int AS sess_count,
         coalesce(
-          sum(extract(epoch FROM (fi.ended_at - fi.started_at)) * 1000),
+          sum(
+            greatest(extract(epoch FROM (fi.ended_at - fi.started_at)), 0) *
+              1000
+          ),
           0
         )::bigint AS total_ms
       FROM sessions s
@@ -76,7 +79,11 @@ export async function getDashboardActivities(
         : r.lastSessionAt instanceof Date
           ? r.lastSessionAt
           : new Date(r.lastSessionAt);
-    const { level, days } = inactivityLevel(lastSessionAt ?? createdAt, now);
+    const { level: computedLevel, days } = inactivityLevel(
+      lastSessionAt ?? createdAt,
+      now,
+    );
+    const level = lastSessionAt === null ? "none" : computedLevel;
     return {
       id: r.id,
       name: r.name,

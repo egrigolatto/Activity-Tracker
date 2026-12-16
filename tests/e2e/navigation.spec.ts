@@ -78,6 +78,43 @@ test.describe("navegación y chrome del sitio (T7.2)", () => {
     ).toHaveAttribute("href", "/login");
   });
 
+  test("landing: CTAs de auth en el contenido solo para anónimos", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const main = page.locator("main#main");
+
+    await page.goto("/");
+    await expect(
+      main.getByRole("link", { name: "Iniciar sesión", exact: true }),
+    ).toBeVisible();
+    await expect(
+      main.getByRole("link", { name: "Crear cuenta", exact: true }),
+    ).toBeVisible();
+
+    const email = `e2e-home-${stamp()}@example.test`;
+    emails.push(email);
+    await createTestUser(email);
+    await login(page, email);
+
+    await page.goto("/");
+    await expect(
+      page.getByRole("heading", { name: "Activity Tracker", exact: true }),
+    ).toBeVisible();
+    await expect(
+      main.getByRole("link", { name: "Iniciar sesión", exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      main.getByRole("link", { name: "Crear cuenta", exact: true }),
+    ).toHaveCount(0);
+    // El header sigue mostrando la navegación privada de la sesión activa.
+    await expect(
+      page
+        .getByRole("banner")
+        .getByRole("link", { name: "Panel", exact: true }),
+    ).toBeVisible();
+  });
+
   test("cada página interna tiene retorno a su padre lógico", async ({
     page,
   }) => {

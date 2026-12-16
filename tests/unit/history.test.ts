@@ -26,18 +26,18 @@ function session(
 }
 
 describe("summarizeHistory (RF-29/30, RNF-12)", () => {
-  it("sin sesiones: total 0, lastSessionAt null y base RN-D2 = creación", () => {
+  it("sin sesiones: nivel none (gris), días desde creación para orden (RN-D2)", () => {
     const m = summarizeHistory([], at(10), NOW);
     expect(m).toEqual({
       sessionCount: 0,
       totalMs: 0,
       lastSessionAt: null,
       daysSinceLastActivity: 10,
-      level: "yellow",
+      level: "none",
     });
     const fresh = summarizeHistory([], at(0), NOW);
     expect(fresh.daysSinceLastActivity).toBe(0);
-    expect(fresh.level).toBe("green");
+    expect(fresh.level).toBe("none");
   });
 
   it("suma totalMs y toma la última por endedAt, sin importar el orden", () => {
@@ -64,6 +64,17 @@ describe("summarizeHistory (RF-29/30, RNF-12)", () => {
     expect(m.level).toBe("yellow");
   });
 
+  it("prioriza lastActivityAt (fin del último intervalo) sobre endedAt", () => {
+    const s = {
+      ...session(2, 30),
+      // sesión cerrada durante un descanso posterior: el foco terminó antes
+      endedAt: at(2, 5),
+      lastActivityAt: at(2, -1),
+    };
+    const m = summarizeHistory([s], at(30), NOW);
+    expect(m.lastSessionAt).toEqual(at(2, -1));
+  });
+
   it("umbral rojo > 21 días", () => {
     const m = summarizeHistory([session(25, 30)], at(60), NOW);
     expect(m.daysSinceLastActivity).toBe(25);
@@ -75,6 +86,7 @@ describe("formatDuration", () => {
   it("segundos, minutos, horas y combinado", () => {
     expect(formatDuration(0)).toBe("0 s");
     expect(formatDuration(45_000)).toBe("45 s");
+    expect(formatDuration(59_600)).toBe("1 min");
     expect(formatDuration(60_000)).toBe("1 min");
     expect(formatDuration(25 * 60_000)).toBe("25 min");
     expect(formatDuration(60 * 60_000)).toBe("1 h");

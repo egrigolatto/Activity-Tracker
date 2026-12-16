@@ -37,8 +37,12 @@ export const loginSchema = z.object({
     .string()
     .trim()
     .min(1, "Ingresá tu email.")
+    .max(255, "El email es demasiado largo.")
     .email("Ingresá un email válido."),
-  password: z.string().min(1, "Ingresá tu contraseña."),
+  password: z
+    .string()
+    .min(1, "Ingresá tu contraseña.")
+    .max(128, "La contraseña no puede superar 128 caracteres."),
 });
 
 //RF-04: nueva contraseña al completar el link de reset (misma política).

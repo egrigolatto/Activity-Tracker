@@ -28,12 +28,18 @@ export async function proxy(request: NextRequest) {
   const cookieName = pickSessionCookieName(cookies);
   let isLoggedIn = false;
   if (cookieName) {
-    const token = await decode({
-      token: cookies[cookieName],
-      secret,
-      salt: cookieName,
-    });
-    isLoggedIn = Boolean(token?.id);
+    try {
+      const token = await decode({
+        token: cookies[cookieName],
+        secret,
+        salt: cookieName,
+      });
+      isLoggedIn = Boolean(token?.id);
+    } catch {
+      // Cookie corrupta, expirada o firmada con otro secret: tratar como
+      // anónimo (nunca 500; /login y el resto deben seguir siendo alcanzables).
+      isLoggedIn = false;
+    }
   }
 
   const to = proxyRedirect(kind, isLoggedIn);

@@ -82,7 +82,12 @@ export async function changeStatusAction(
   const userId = await requireUserId();
   if (!userId) redirect("/login");
   const result = await changeActivityStatus(userId, id, to);
-  if (!result.ok && result.error === "not_found") redirect("/login");
+  // Un recurso ajeno/inexistente o una transición desactualizada no es una
+  // sesión expirada: nunca redirigir a /login desde una acción autenticada.
+  if (!result.ok) {
+    revalidatePath("/activities");
+    redirect("/activities");
+  }
   revalidatePath("/activities");
   redirect("/activities");
 }

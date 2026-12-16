@@ -58,6 +58,11 @@ const selectShape = {
 const ownerAndId = (userId: string, id: string) =>
   and(eq(activities.userId, userId), eq(activities.id, id));
 
+// Un id malformado no debe llegar a Postgres (uuid inválido → error 22P02/500):
+// se comporta como inexistente (RF-05/RN-15).
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 async function categoryBySlug(slug: string) {
   const [cat] = await getDb()
     .select({ id: categories.id })
@@ -126,6 +131,7 @@ export async function getActivity(
   userId: string,
   id: string,
 ): Promise<ActivityView | null> {
+  if (!UUID_RE.test(id)) return null;
   const [row] = await getDb()
     .select(selectShape)
     .from(activities)
@@ -141,6 +147,7 @@ export async function updateActivity(
   // todo string (sin literales): la validación fina la hace Zod abajo
   input: { name?: string; description?: string; categorySlug?: string },
 ): Promise<ServiceResult<ActivityView>> {
+  if (!UUID_RE.test(id)) return { ok: false, error: "not_found" };
   const parsed = updateActivitySchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -221,6 +228,7 @@ export async function deleteActivity(
   userId: string,
   id: string,
 ): Promise<ServiceResult<true>> {
+  if (!UUID_RE.test(id)) return { ok: false, error: "not_found" };
   const [removed] = await getDb()
     .delete(activities)
     .where(ownerAndId(userId, id))

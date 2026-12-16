@@ -44,4 +44,52 @@ jobs:
       - name: Build
         run: pnpm build
 
-  # Playwright e2e se habilita en Fase 2 (testing-strategy.md).
+  integration-e2e:
+    name: integration · e2e (si secrets configurados)
+    runs-on: ubuntu-latest
+    needs: quality
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
+      AUTH_GOOGLE_ID: ${{ secrets.AUTH_GOOGLE_ID }}
+      AUTH_GOOGLE_SECRET: ${{ secrets.AUTH_GOOGLE_SECRET }}
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # P-09: los jobs de integración/e2e necesitan secretos de GitHub. Si no
+      # están configurados se omiten con un aviso en vez de romper el CI.
+      - name: Check secrets
+        id: secrets
+        run: |
+          if [ -n "$DATABASE_URL" ] && [ -n "$AUTH_SECRET" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Integración/e2e omitidos::Configurá DATABASE_URL y AUTH_SECRET en Settings → Secrets and variables → Actions. Opcional: AUTH_GOOGLE_ID/AUTH_GOOGLE_SECRET."
+          fi
+
+      - name: Integration tests (Neon)
+        if: steps.secrets.outputs.ready == 'true'
+        run: pnpm exec vitest run tests/integration
+
+      - name: Install Playwright browser
+        if: steps.secrets.outputs.ready == 'true'
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: E2E tests
+        if: steps.secrets.outputs.ready == 'true'
+        run: pnpm test:e2e

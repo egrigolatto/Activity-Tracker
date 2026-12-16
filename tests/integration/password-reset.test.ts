@@ -1,6 +1,5 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { eq } from "drizzle-orm";
-import { sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { closeDb, getDb } from "@/db";
 import { passwordResetTokens, users } from "@/db/schema";
 import { registerUser, verifyCredentials } from "@/server/user-service";
@@ -121,5 +120,77 @@ describe.skipIf(!hasDb)("reset de contraseña (RF-04)", () => {
     expect((await completePasswordReset(first, "una1234567")).ok).toBe(false);
     expect((await completePasswordReset(second, "otra123456")).ok).toBe(true);
     expect(RESET_TTL_MINUTES).toBeGreaterThan(0);
+  });
+
+  it("cuenta solo-Google: no emite token ni email (D-24/RF-04)", async () => {
+    const email = emailFor("google");
+    const [u] = await getDb()
+      .insert(users)
+      .values({ email, passwordHash: null, name: "Solo Google" })
+      .returning({ id: users.id });
+    const before = sentEmails.length;
+    await requestPasswordReset(email, "https://e2e-app.vercel.app");
+    expect(sentEmails.length).toBe(before);
+    const rows = await getDb()
+      .select()
+      .from(passwordResetTokens)
+      .where(eq(passwordResetTokens.userId, u.id));
+    expect(rows).toHaveLength(0);
+  });
+
+  it("consumo concurrente del mismo token: solo uno gana y una sola revocación", async () => {
+    const email = emailFor("race-use");
+    await registerUser({ email, password: "originales1" });
+    await requestPasswordReset(email, "https://e2e-app.vercel.app");
+    const token = lastToken();
+
+    const results = await Promise.all([
+      completePasswordReset(token, "nuevaClave1"),
+      completePasswordReset(token, "nuevaClave2"),
+    ]);
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+
+    const updated = await userByEmail(email);
+    expect(updated.sessionVersion).toBe(1);
+    expect(await verifyCredentials(email, "originales1")).toBeNull();
+    const worksA = Boolean(await verifyCredentials(email, "nuevaClave1"));
+    const worksB = Boolean(await verifyCredentials(email, "nuevaClave2"));
+    expect(worksA !== worksB).toBe(true);
+  });
+
+  it("dos pedidos concurrentes dejan un solo link vivo", async () => {
+    const email = emailFor("race-req");
+    await registerUser({ email, password: "originales1" });
+    const before = sentEmails.length;
+    await Promise.all([
+      requestPasswordReset(email, "https://e2e-app.vercel.app"),
+      requestPasswordReset(email, "https://e2e-app.vercel.app"),
+    ]);
+    expect(sentEmails.length).toBe(before + 2);
+    const user = await userByEmail(email);
+    const active = await getDb()
+      .select()
+      .from(passwordResetTokens)
+      .where(
+        and(
+          eq(passwordResetTokens.userId, user.id),
+          isNull(passwordResetTokens.usedAt),
+        ),
+      );
+    expect(active).toHaveLength(1);
+    const tokens = sentEmails.slice(before).map((m) => {
+      const found = m.html.match(/\/reset-password\/([\w-]+)/);
+      if (!found) throw new Error("email sin link");
+      return found[1]!;
+    });
+    const valid = tokens.filter((t) => hashToken(t) === active[0]!.tokenHash);
+    expect(valid).toHaveLength(1);
+    const invalid = tokens.find((t) => t !== valid[0])!;
+    expect((await completePasswordReset(invalid, "nuevaClave1")).ok).toBe(
+      false,
+    );
+    expect((await completePasswordReset(valid[0]!, "nuevaClave1")).ok).toBe(
+      true,
+    );
   });
 });

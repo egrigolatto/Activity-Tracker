@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getCurrentUser } from "@/server/authz";
 import { logoutAction } from "./actions";
-import { SessionExpiredRedirect } from "./session-expired-redirect";
+import { SessionExpiredRedirect } from "@/components/session-expired-redirect";
 
 // Server Component dinámico tras el límite <Suspense> de page.tsx. Revalida
 // la sesión contra BD (D-22). Sin sesión válida NO se usa redirect() del

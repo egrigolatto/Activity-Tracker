@@ -4,14 +4,15 @@
 // el userId del DAL (RNF-02). Devuelven DTOs JSON (fechas como epoch ms).
 
 import { getCurrentUser } from "@/server/authz";
+import { changeActivityStatus } from "@/server/activity-service";
 import {
+  advanceTimerPhase,
   finishSession,
   pauseFocusing,
   reconcileOpenSession,
   resolveInterruptedSession,
   resumeFocusing,
   startSession,
-  touchLastSeen,
 } from "@/server/session-service";
 import { toSessionDto, type SessionDto } from "@/lib/session-dto";
 import type { PomodoroConfig } from "@/lib/pomodoro-config";
@@ -32,6 +33,17 @@ function fail(r: {
   message?: string;
 }): ActionOutcome<never> {
   return { ok: false, error: r.error, message: r.message };
+}
+
+/** RF-26/D-10: reactivar la actividad en el acto desde el temporizador. */
+export async function reactivateTimerActivityAction(
+  activityId: string,
+): Promise<ActionOutcome<{ status: "active" }>> {
+  const userId = await uid();
+  if (!userId) return { ok: false, error: "unauthenticated" };
+  const r = await changeActivityStatus(userId, activityId, "active");
+  if (!r.ok) return fail(r);
+  return { ok: true, data: { status: "active" } };
 }
 
 export async function startTimerAction(input: {
@@ -64,27 +76,42 @@ export async function resumeTimerAction(
   return r.ok ? { ok: true, data: toSessionDto(r.data) } : fail(r);
 }
 
+/** Transición automática de fase Pomodoro (servidor calcula fase/ciclo/deadline). */
+export async function advanceTimerPhaseAction(
+  sessionId: string,
+): Promise<ActionOutcome<SessionDto | null>> {
+  const userId = await uid();
+  if (!userId) return { ok: false, error: "unauthenticated" };
+  const r = await advanceTimerPhase(userId, sessionId);
+  return r.ok ? { ok: true, data: toSessionDto(r.data) } : fail(r);
+}
+
 export async function finishTimerAction(
   sessionId: string,
   comment: string,
 ): Promise<ActionOutcome<{ saved: boolean; totalMs: number }>> {
   const userId = await uid();
   if (!userId) return { ok: false, error: "unauthenticated" };
-  const r = await finishSession(userId, sessionId, comment.trim() || undefined);
+  const text = typeof comment === "string" ? comment.trim() : "";
+  const r = await finishSession(userId, sessionId, text || undefined);
   if (!r.ok) return fail(r);
   return r.saved
     ? { ok: true, data: { saved: true, totalMs: r.data.totalMs } }
     : { ok: true, data: { saved: false, totalMs: 0 } };
 }
 
-/** Señal de vida del navegador (latido ~45 s) — D-05: recargas no parten foco. */
+/** Señal de vida + reconciliación D-05 (latido ~45 s). */
 export async function keepAliveTimerAction(
-  sessionId: string,
-): Promise<ActionOutcome<true>> {
+  _sessionId: string,
+): Promise<ActionOutcome<SessionDto | null>> {
   const userId = await uid();
   if (!userId) return { ok: false, error: "unauthenticated" };
-  await touchLastSeen(userId, sessionId);
-  return { ok: true, data: true };
+  const r = await reconcileOpenSession(userId);
+  if (!r.ok) return fail(r);
+  return {
+    ok: true,
+    data: r.data ? toSessionDto(r.data) : null,
+  };
 }
 
 /** Al montar/visibilizar: aplica la política de reconciliación (D-05). */

@@ -18,11 +18,11 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 ## Activity Tracker — contexto para agentes
 
-**Qué es**: app web full-stack de seguimiento de actividades personales con temporizador de sesiones. Fase 1 (bootstrap técnico) en curso; ver `TASKS.md` para el estado real.
+**Qué es**: app web full-stack de seguimiento de actividades personales con temporizador de sesiones. MVP completo (Fases 0–7); ver `TASKS.md` para el estado real.
 
-**Stack vigente**: Next.js 16 (App Router, `cacheComponents: true` — todo contenido dinámico va en `<Suspense>`/`connection()`), React 19, TypeScript estricto, Tailwind CSS 4, pnpm. Drizzle/Neon y Auth.js se integran en esta misma fase.
+**Stack vigente**: Next.js 16 (App Router, `cacheComponents: true` — todo contenido dinámico va en `<Suspense>`/`connection()`), React 19, TypeScript estricto, Tailwind CSS 4, pnpm. Drizzle/Neon y Auth.js integrados.
 
-**Comandos**: `pnpm dev` | `pnpm build` | `pnpm lint` | `pnpm typecheck` | `pnpm test` | `pnpm format` | `pnpm db:generate` | `pnpm db:migrate` | `pnpm db:studio`. Variables en `.env.example` (copiar a `.env.local`). El harness e2e (Playwright, `test:e2e`) se agrega en Fase 2.
+**Comandos**: `pnpm dev` | `pnpm build` | `pnpm lint` | `pnpm typecheck` | `pnpm test` | `pnpm format` | `pnpm test:e2e` | `pnpm db:generate` | `pnpm db:migrate` | `pnpm db:studio`. Variables en `.env.example` (copiar a `.env.local`). Harness e2e Playwright disponible (`pnpm test:e2e`).
 
 **Reglas inquebrantables** (detalle en `docs/product/business-rules.md` y `docs/decisions.md`):
 1. No almacenar valores derivados (días sin actividad, tiempo total, última actividad): siempre en consulta (RNF-12).
@@ -36,4 +36,4 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 **Lectura previa antes de escribir código de una zona**: `docs/architecture/domain-model.md` (entidades y estados de sesión), `docs/product/functional-requirements.md` (RF-xx de la tarea) y `docs/development/testing-strategy.md` (quién prueba qué). Skills de referencia en `.agents/skills/`.
 
-**Plantilla de página privada (cacheComponents — D-28)**: `page.tsx` = shell estático + `<Suspense>` que envuelve un Server Component hijo. Si no hay sesión válida, NO usar `redirect()` del server dentro del stream (no mueve la barra en carga dura y con token revocado rebota en el proxy): renderizar un cliente que ejecute `signOut` (`src/app/(protected)/account/session-expired-redirect.tsx` como referencia). `redirect()` del server solo en contextos bloqueantes (proxy, server actions). Ver `src/app/(protected)/account/`.
+**Plantilla de página privada (cacheComponents — D-28)**: `page.tsx` = shell estático + `<Suspense>` que envuelve un Server Component hijo. Si no hay sesión válida, NO usar `redirect()` del server dentro del stream (no mueve la barra en carga dura y con token revocado rebota en el proxy): renderizar un cliente que ejecute `signOut` (`src/components/session-expired-redirect.tsx` como referencia). `redirect()` del server solo en contextos bloqueantes (proxy, server actions). Ver `src/app/(protected)/account/`.

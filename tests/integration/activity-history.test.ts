@@ -11,6 +11,7 @@ import {
   pauseFocusing,
   resumeFocusing,
   startSession,
+  touchLastSeen,
   updateSessionComment,
 } from "@/server/session-service";
 
@@ -40,6 +41,8 @@ async function completeSession(
 ): Promise<void> {
   const started = await startSession(userId, { id, activityId, mode }, start);
   if (!started.ok) throw new Error(`start falló: ${started.error}`);
+  // Simula el latido del navegador antes del cierre (D-05).
+  await touchLastSeen(userId, id, end);
   const finished = await finishSession(userId, id, comment ?? undefined, end);
   if (!finished.ok || !finished.saved) throw new Error("finish falló");
 }
@@ -79,12 +82,14 @@ beforeAll(async () => {
     start2,
   );
   if (!started.ok) throw new Error("start s2");
+  await touchLastSeen(userId, s2Id, dayAgo(5, -25));
   if (!(await pauseFocusing(userId, s2Id, dayAgo(5, -25))).ok) {
     throw new Error("pause s2");
   }
   if (!(await resumeFocusing(userId, s2Id, dayAgo(5, -15))).ok) {
     throw new Error("resume s2");
   }
+  await touchLastSeen(userId, s2Id, dayAgo(5));
   const fin2 = await finishSession(userId, s2Id, "con pausa", dayAgo(5));
   if (!fin2.ok || !fin2.saved) throw new Error("finish s2");
   // s3: hace 2 días, 45 min sin comentario
@@ -209,7 +214,7 @@ describe.skipIf(!hasDb)("activity-history (T6.1–T6.3)", () => {
       totalMs: 0,
       lastSessionAt: null,
       daysSinceLastActivity: 30, // RN-D2: sin sesiones vuelve a la fecha de creación
-      level: "red",
+      level: "none", // RF-17/D-13: gris sin sesiones
     });
     expect(detail?.history).toEqual([]);
 
@@ -237,6 +242,7 @@ describe.skipIf(!hasDb)("activity-history (T6.1–T6.3)", () => {
     ) {
       throw new Error("start");
     }
+    await touchLastSeen(userId, sid, dayAgo(1));
     const fin = await finishSession(userId, sid, undefined, dayAgo(1));
     if (!fin.ok || !fin.saved) throw new Error("finish");
     const { getActivityDeletionInfo } =

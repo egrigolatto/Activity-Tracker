@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { logoutAction } from "./actions";
+import { logoutAction } from "@/app/(protected)/account/actions";
 
 // Bajo cacheComponents/PPR un redirect() del servidor dentro del stream no
 // mueve la barra de direcciones (D-28), y navegar a /login rebotaría en el

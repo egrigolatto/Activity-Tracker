@@ -49,6 +49,19 @@ describe("adaptador de email (Resend, D-09/P-01)", () => {
     });
   });
 
+  it("en producción nunca usa consola con el token y sin API key lanza", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("RESEND_API_KEY", "");
+    vi.stubEnv("EMAIL_ADAPTER", "console");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    expect(isConsoleEmail()).toBe(false);
+    await expect(
+      sendEmail({ to: "a@b.c", subject: "s", html: "token-secreto" }),
+    ).rejects.toThrow(/RESEND_API_KEY/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("respuesta de error → lanza sin filtrar la API key", async () => {
     vi.stubEnv("RESEND_API_KEY", "re_test_123");
     vi.stubGlobal(

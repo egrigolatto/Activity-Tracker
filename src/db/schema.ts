@@ -11,6 +11,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import type { SessionTimerState } from "../lib/session-timer-state";
 
 // users — identidad y aislamiento (RN-01, RN-15).
 // Compatible con Auth.js adapter (id, name, email, emailVerified, image) para
@@ -241,6 +242,8 @@ export const sessions = pgTable(
     // Snapshot de duraciones usadas en la corrida (M-01: config por sesión;
     // preferencias por usuario quedan pendientes).
     pomodoroConfig: jsonb("pomodoro_config"),
+    // Estado operativo del temporizador (D-05): fase/ciclo/pausa/deadline.
+    timerState: jsonb("timer_state").$type<SessionTimerState>(),
   },
   (t) => [
     // RN-11 como invariante de BD: a lo sumo UNA sesión abierta por usuario
