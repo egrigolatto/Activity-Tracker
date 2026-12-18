@@ -14,11 +14,39 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL ??
+  "https://activity-tracker-delta-sand.vercel.app";
+const SITE_DESCRIPTION =
+  "Seguimiento de actividades personales: retomá donde lo dejaste y medí tu tiempo real de concentración.";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: { default: "Activity Tracker", template: "%s" },
-  description:
-    "Seguimiento de actividades personales: retomá donde lo dejaste y medí tu tiempo real de concentración.",
+  description: SITE_DESCRIPTION,
   applicationName: "Activity Tracker",
+  openGraph: {
+    type: "website",
+    locale: "es_AR",
+    siteName: "Activity Tracker",
+    url: "/",
+    title: "Activity Tracker",
+    description: SITE_DESCRIPTION,
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "Activity Tracker: retomá donde lo dejaste. Dashboard de inactividad y temporizador Pomodoro.",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Activity Tracker",
+    description: SITE_DESCRIPTION,
+    images: ["/og-image.png"],
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
