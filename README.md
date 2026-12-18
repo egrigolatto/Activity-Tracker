@@ -14,6 +14,7 @@ Aplicación web para gestionar y hacer seguimiento de actividades personales (pr
 - Sonido opcional de fin de fase en el navegador (Web Audio API sintetizada, sin assets), con tonos distintos para concentración, descanso y objetivo personalizado, y preferencia persistida.
 - Historial de sesiones con comentarios para retomar el contexto, y tiempo total por actividad siempre calculado (sin datos derivados almacenados).
 - Rate limiting por BD en login/registro/reset y headers de seguridad básicos; los recursos ajenos nunca se exponen (404).
+- **Acceso MCP remoto** en `/api/mcp` con tokens personales (PAT) revocables desde **Mi cuenta**: herramientas para listar actividades/sesiones, ver la sesión abierta y guardar/actualizar el comentario de una sesión completada.
 - Interfaz responsive con header, footer y logo propios, retorno a la página padre en cada vista y accesibilidad básica.
 
 ## Stack
@@ -25,6 +26,7 @@ Aplicación web para gestionar y hacer seguimiento de actividades personales (pr
 | Base de datos | PostgreSQL en Neon (driver serverless, URL pooled) · Drizzle ORM |
 | Auth | Auth.js v5 (Credentials + Google, estrategia JWT) |
 | Validación / estilos / UI | Zod · Tailwind CSS 4 |
+| MCP | `@modelcontextprotocol/sdk` (Streamable HTTP, stateless) |
 | Tests | Vitest (unit/integración) · Playwright (e2e) |
 | Despliegue | Vercel (producción = `main`) |
 
@@ -55,6 +57,37 @@ pnpm dev                     # http://localhost:3000
 4. Desde **▶ Trabajar ahora / Trabajar** abrís el temporizador: elegí Pomodoro (25/5/15/4 configurable) o una duración personalizada. Al terminar una fase suena un aviso (se puede apagar con el toggle). Si cerrás o recargás la pestaña, la corrida se reconcilia: ≤ 5 min continúa; más tiempo queda *interrumpida* para confirmar los minutos o descartarla.
 5. Al finalizar podés dejar un comentario de dónde quedaste. El detalle de cada actividad muestra el historial; desde ahí podés editar comentarios o eliminar sesiones y los totales se recalculan.
 6. En **Mi cuenta** podés cerrar sesión; la recuperación de contraseña está disponible desde el login.
+7. Para usar el **MCP** desde OpenCode u otro cliente: entrá a **Mi cuenta → Acceso MCP**, creá un token (solo lectura o lectura y escritura) y copialo (se muestra una vez). El repo ya incluye `opencode.jsonc` con el servidor `activity-tracker` apuntando al endpoint local `http://localhost:3000/api/mcp` y leyendo `ACTIVITY_TRACKER_MCP_TOKEN`. Exportá la variable en la terminal desde la que iniciás OpenCode (no en `.env.local`, que es de Next):
+
+```bash
+export ACTIVITY_TRACKER_MCP_TOKEN="atmcp_..."
+opencode service set env ACTIVITY_TRACKER_MCP_TOKEN "$ACTIVITY_TRACKER_MCP_TOKEN"
+opencode service restart
+opencode mcp list
+```
+
+El servicio en segundo plano de OpenCode no hereda exports hechos después de iniciado; por eso conviene persistir la variable con `opencode service set env` y reiniciarlo (o reabrir OpenCode desde una terminal con la variable exportada). Alternativa sin variable de entorno: cambiá en `opencode.jsonc` `{env:ACTIVITY_TRACKER_MCP_TOKEN}` por `{file:./.mcp-token}` y guardá el token crudo sin salto de línea con `printf '%s' 'atmcp_...' > .mcp-token` (archivo ignorado por Git).
+
+Para probar contra producción, cambiá la `url` en `opencode.jsonc` a `https://activity-tracker-delta-sand.vercel.app/api/mcp`. La configuración equivalente es:
+
+```jsonc
+{
+  "mcp": {
+    "servers": {
+      "activity-tracker": {
+        "type": "remote",
+        "url": "https://activity-tracker-delta-sand.vercel.app/api/mcp",
+        "oauth": false,
+        "headers": {
+          "Authorization": "Bearer {env:ACTIVITY_TRACKER_MCP_TOKEN}"
+        }
+      }
+    }
+  }
+}
+```
+
+Tools disponibles: `list_activities`, `list_sessions`, `get_open_session` y `update_session_comment`. El comentario solo se actualiza en sesiones `completed`; los tokens se pueden revocar en cualquier momento y un restablecimiento de contraseña revoca todos los tokens MCP del usuario.
 
 ## Comandos
 
@@ -62,8 +95,8 @@ pnpm dev                     # http://localhost:3000
 | --- | --- |
 | `pnpm dev` / `pnpm build` / `pnpm start` | Desarrollo, build, servidor de producción |
 | `pnpm lint` / `pnpm typecheck` / `pnpm format` | Quality gates (también en CI: GitHub Actions) |
-| `pnpm test` / `pnpm test:coverage` | Vitest (unit + integración, 150 passed + 1 skip; umbral 100 % de ramas en `session-time`) |
-| `pnpm test:e2e` | Playwright (42 e2e: escritorio + specs móviles en Pixel 7; levanta build propio) |
+| `pnpm test` / `pnpm test:coverage` | Vitest (unit + integración, 156 passed + 1 skip; umbral 100 % de ramas en `session-time`) |
+| `pnpm test:e2e` | Playwright (44 e2e: escritorio + specs móviles en Pixel 7; levanta build propio) |
 | `pnpm db:generate` / `db:migrate` / `db:seed` / `db:studio` | Migraciones, seed de categorías y studio Drizzle |
 
 ## Modelo de datos (resumen)

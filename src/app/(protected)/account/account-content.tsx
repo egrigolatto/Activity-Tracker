@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { getCurrentUser } from "@/server/authz";
+import { listMcpTokens } from "@/server/mcp-token-service";
 import { logoutAction } from "./actions";
+import { McpTokens, type McpTokenDto } from "./mcp-tokens";
 import { SessionExpiredRedirect } from "@/components/session-expired-redirect";
 
 // Server Component dinámico tras el límite <Suspense> de page.tsx. Revalida
@@ -10,6 +12,15 @@ import { SessionExpiredRedirect } from "@/components/session-expired-redirect";
 export async function AccountContent() {
   const user = await getCurrentUser();
   if (!user) return <SessionExpiredRedirect />;
+
+  const mcpTokens: McpTokenDto[] = (await listMcpTokens(user.id)).map((t) => ({
+    id: t.id,
+    name: t.name,
+    tokenPrefix: t.tokenPrefix,
+    scopes: t.scopes,
+    createdAt: t.createdAt.toISOString(),
+    lastUsedAt: t.lastUsedAt?.toISOString() ?? null,
+  }));
 
   return (
     <>
@@ -49,6 +60,7 @@ export async function AccountContent() {
           </form>
         </div>
       </div>
+      <McpTokens tokens={mcpTokens} />
     </>
   );
 }

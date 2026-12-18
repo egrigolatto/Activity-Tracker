@@ -2,7 +2,7 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { passwordResetTokens, users } from "@/db/schema";
+import { mcpTokens, passwordResetTokens, users } from "@/db/schema";
 import { hashPassword } from "@/lib/password";
 import { sendEmail } from "./email";
 
@@ -134,6 +134,13 @@ export async function completePasswordReset(
         updatedAt: now,
       })
       .where(eq(users.id, claimed.userId));
+    // Seguridad: restablecer la contraseña revoca también los tokens MCP.
+    await tx
+      .update(mcpTokens)
+      .set({ revokedAt: now })
+      .where(
+        and(eq(mcpTokens.userId, claimed.userId), isNull(mcpTokens.revokedAt)),
+      );
     return true;
   });
   return ok ? { ok: true } : { ok: false, error: "invalid_or_expired" };

@@ -6,7 +6,7 @@ import { getDb } from "@/db";
 // leer y escribir, seguro con instancias serverless concurrentes).
 // Calibración a revisar con uso real (P-04).
 
-export type RateAction = "register" | "login" | "reset";
+export type RateAction = "register" | "login" | "reset" | "mcp_write";
 
 export const RATE_LIMITS: Record<
   RateAction,
@@ -15,6 +15,7 @@ export const RATE_LIMITS: Record<
   register: { limit: 5, windowMin: 15 },
   login: { limit: 5, windowMin: 15 },
   reset: { limit: 3, windowMin: 30 },
+  mcp_write: { limit: 30, windowMin: 15 },
 };
 
 export type RateResult =
@@ -22,7 +23,8 @@ export type RateResult =
 
 /**
  * Registra un intento y dice si sigue permitido.
- * identifier: IP para register/login; email para reset (D-29).
+ * identifier: IP para register/login; email para reset (D-29); id del token
+ * para escrituras MCP.
  */
 export async function consumeRateLimit(
   action: RateAction,

@@ -281,3 +281,33 @@ export const focusIntervals = pgTable(
 
 export type Session = typeof sessions.$inferSelect;
 export type FocusInterval = typeof focusIntervals.$inferSelect;
+
+// ---- MCP: access tokens personales (PAT) ----
+// Permiten que clientes MCP (OpenCode, etc.) invoquen herramientas en nombre
+// del usuario sin reutilizar cookies de Auth.js. Solo se guarda el hash.
+export const mcpTokens = pgTable(
+  "mcp_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    tokenPrefix: text("token_prefix").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    scopes: jsonb("scopes").$type<string[]>().notNull(),
+    expiresAt: timestamp("expires_at", { mode: "date", withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { mode: "date", withTimezone: true }),
+    lastUsedAt: timestamp("last_used_at", {
+      mode: "date",
+      withTimezone: true,
+    }),
+    createdAt: timestamp("created_at", { mode: "date", withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("mcp_tokens_token_hash_key").on(t.tokenHash),
+    index("mcp_tokens_user_idx").on(t.userId),
+  ],
+);
