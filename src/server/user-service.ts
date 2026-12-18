@@ -1,9 +1,14 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
-import { accounts, users } from "@/db/schema";
+import { accounts, rateLimits, users } from "@/db/schema";
 import { hashPassword, verifyPassword } from "@/lib/password";
-import { registerSchema, type RegisterData } from "@/lib/validations/auth";
+import {
+  deleteAccountSchema,
+  profileSchema,
+  registerSchema,
+  type RegisterData,
+} from "@/lib/validations/auth";
 
 export type RegisterResult =
   | { ok: true; userId: string }
@@ -141,6 +146,119 @@ export async function isGoogleLinkAllowed(email: string): Promise<boolean> {
     .where(and(eq(accounts.userId, user.id), eq(accounts.provider, "google")))
     .limit(1);
   return Boolean(link);
+}
+
+export type UpdateProfileResult =
+  | { ok: true; data: { name: string | null } }
+  | {
+      ok: false;
+      error: "invalid_input" | "not_found";
+      fieldErrors?: Partial<Record<"name", string[]>>;
+    };
+
+/** Actualiza el nombre visible del usuario dueño (T7.7). */
+export async function updateUserName(
+  userId: string,
+  input: unknown,
+): Promise<UpdateProfileResult> {
+  const parsed = profileSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: "invalid_input",
+      fieldErrors: parsed.error.flatten().fieldErrors as Partial<
+        Record<"name", string[]>
+      >,
+    };
+  }
+  const [row] = await getDb()
+    .update(users)
+    .set({ name: parsed.data.name, updatedAt: new Date() })
+    .where(eq(users.id, userId))
+    .returning({ id: users.id, name: users.name });
+  if (!row) return { ok: false, error: "not_found" };
+  return { ok: true, data: { name: row.name } };
+}
+
+export type DeleteAccountResult =
+  | { ok: true }
+  | {
+      ok: false;
+      error:
+        "invalid_input" | "not_found" | "email_mismatch" | "invalid_password";
+      fieldErrors?: Partial<Record<"confirmEmail" | "password", string[]>>;
+    };
+
+/**
+ * Elimina definitivamente la cuenta y todos sus datos (T7.7). La FK cascade
+ * borra actividades, sesiones, intervalos, enlaces OAuth, tokens MCP y tokens
+ * de reset; además se limpian las claves de rate limit asociadas al email.
+ * Confirmación: email exacto y, si la cuenta tiene contraseña local, la
+ * contraseña actual verificada con argon2id.
+ */
+export async function deleteUserAccount(
+  userId: string,
+  input: unknown,
+): Promise<DeleteAccountResult> {
+  const parsed = deleteAccountSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: "invalid_input",
+      fieldErrors: parsed.error.flatten().fieldErrors as Partial<
+        Record<"confirmEmail" | "password", string[]>
+      >,
+    };
+  }
+  const [user] = await getDb()
+    .select({
+      id: users.id,
+      email: users.email,
+      passwordHash: users.passwordHash,
+    })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  if (!user) return { ok: false, error: "not_found" };
+
+  if (parsed.data.confirmEmail.toLowerCase() !== user.email.toLowerCase()) {
+    return {
+      ok: false,
+      error: "email_mismatch",
+      fieldErrors: { confirmEmail: ["El email no coincide con tu cuenta."] },
+    };
+  }
+  if (user.passwordHash) {
+    if (!parsed.data.password) {
+      return {
+        ok: false,
+        error: "invalid_password",
+        fieldErrors: { password: ["Ingresá tu contraseña actual."] },
+      };
+    }
+    const passwordOk = await verifyPassword(
+      user.passwordHash,
+      parsed.data.password,
+    );
+    if (!passwordOk) {
+      return {
+        ok: false,
+        error: "invalid_password",
+        fieldErrors: { password: ["La contraseña no es correcta."] },
+      };
+    }
+  }
+
+  const email = user.email;
+  await getDb().transaction(async (tx) => {
+    await tx
+      .delete(rateLimits)
+      .where(
+        inArray(rateLimits.key, [`login:account:${email}`, `reset:${email}`]),
+      );
+    await tx.delete(users).where(eq(users.id, userId));
+  });
+  return { ok: true };
 }
 
 /**

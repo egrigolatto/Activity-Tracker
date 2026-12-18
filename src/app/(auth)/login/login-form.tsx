@@ -13,6 +13,16 @@ const INITIAL: LoginState = { status: "idle" };
 // la página (mantiene el prerender bajo cacheComponents).
 function AuthNotice() {
   const params = useSearchParams();
+  if (params.get("deleted") === "1") {
+    return (
+      <p
+        role="status"
+        className="rounded-md border border-green-600/30 bg-green-50 p-3 text-sm text-green-800 dark:bg-green-950/40 dark:text-green-200"
+      >
+        Tu cuenta y todos tus datos fueron eliminados definitivamente.
+      </p>
+    );
+  }
   if (params.get("reset") === "ok") {
     return (
       <p

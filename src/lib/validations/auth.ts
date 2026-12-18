@@ -51,5 +51,31 @@ export const resetSchema = z.object({
   password: passwordPolicy,
 });
 
+// Edición de datos personales (T7.7): solo el nombre visible. Vacío limpia el
+// nombre (null); el email es el identificador de cuenta y queda read-only.
+export const profileSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .max(80, "El nombre no puede superar 80 caracteres.")
+    .transform((v) => (v === "" ? null : v)),
+});
+
+// Eliminación de cuenta (T7.7): confirmación explícita por email; si la cuenta
+// tiene contraseña local, también se exige la contraseña actual.
+export const deleteAccountSchema = z.object({
+  confirmEmail: z
+    .string()
+    .trim()
+    .min(1, "Escribí tu email para confirmar.")
+    .max(255, "El email es demasiado largo."),
+  password: z
+    .string()
+    .max(128, "La contraseña no puede superar 128 caracteres.")
+    .default(""),
+});
+
 export type RegisterInput = z.input<typeof registerSchema>;
 export type RegisterData = z.output<typeof registerSchema>;
+export type ProfileData = z.output<typeof profileSchema>;
+export type DeleteAccountData = z.output<typeof deleteAccountSchema>;

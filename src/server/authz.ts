@@ -12,6 +12,7 @@ export type CurrentUser = {
   id: string;
   email: string;
   name: string | null;
+  hasPassword: boolean;
 };
 
 /**
@@ -38,6 +39,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
       id: users.id,
       email: users.email,
       name: users.name,
+      passwordHash: users.passwordHash,
       sessionVersion: users.sessionVersion,
     })
     .from(users)
@@ -46,7 +48,12 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 
   if (!row) return null; // cuenta eliminada
   if (!isSessionVersionValid(row, tokenVersion)) return null; // revocada (D-22)
-  return { id: row.id, email: row.email, name: row.name };
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.name,
+    hasPassword: Boolean(row.passwordHash),
+  };
 });
 
 /** Guard para páginas privadas: sin sesión válida → /login. */
