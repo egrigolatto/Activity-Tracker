@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { loginSchema, registerSchema } from "@/lib/validations/auth";
+import {
+  deleteAccountSchema,
+  loginSchema,
+  profileSchema,
+  registerSchema,
+} from "@/lib/validations/auth";
 
 describe("registerSchema (RF-01)", () => {
   const valid = {
@@ -59,5 +64,38 @@ describe("registerSchema (RF-01)", () => {
   it("nombre vacío pasa a undefined (campos opcionales del form)", () => {
     const parsed = registerSchema.parse({ ...valid, name: "   " });
     expect(parsed.name).toBeUndefined();
+  });
+});
+
+describe("profileSchema y deleteAccountSchema (T7.7)", () => {
+  it("profileSchema recorta el nombre y permite vaciarlo a null", () => {
+    expect(profileSchema.parse({ name: "  Ana  " }).name).toBe("Ana");
+    expect(profileSchema.parse({ name: "   " }).name).toBeNull();
+    expect(profileSchema.parse({ name: "" }).name).toBeNull();
+  });
+
+  it("profileSchema rechaza nombres de más de 80 caracteres", () => {
+    const r = profileSchema.safeParse({ name: "x".repeat(81) });
+    expect(r.success).toBe(false);
+  });
+
+  it("deleteAccountSchema exige email y permite password opcional", () => {
+    const parsed = deleteAccountSchema.parse({
+      confirmEmail: " ana@example.com ",
+      password: "",
+    });
+    expect(parsed).toEqual({
+      confirmEmail: "ana@example.com",
+      password: "",
+    });
+    expect(deleteAccountSchema.safeParse({ confirmEmail: "  " }).success).toBe(
+      false,
+    );
+    expect(
+      deleteAccountSchema.safeParse({
+        confirmEmail: "ana@example.com",
+        password: "x".repeat(129),
+      }).success,
+    ).toBe(false);
   });
 });

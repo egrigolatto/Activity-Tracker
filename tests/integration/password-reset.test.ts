@@ -9,6 +9,10 @@ import {
   requestPasswordReset,
   RESET_TTL_MINUTES,
 } from "@/server/password-reset";
+import {
+  authenticateMcpToken,
+  createMcpToken,
+} from "@/server/mcp-token-service";
 
 // Mock del adaptador: capturamos el html del email para extraer el token
 // crudo sin red ni consola (el link solo viaja por email, nunca por BD).
@@ -62,6 +66,12 @@ describe.skipIf(!hasDb)("reset de contraseña (RF-04)", () => {
   it("flujo completo: link único, cambio de pass, revocación de sesiones", async () => {
     const email = emailFor("flow");
     await registerUser({ email, password: "originales1" });
+    const user = await userByEmail(email);
+    const pat = await createMcpToken(user.id, {
+      name: "OpenCode",
+      scopes: ["read"],
+    });
+    if (!pat.ok) throw new Error("createMcpToken");
 
     await requestPasswordReset(email, "https://e2e-app.vercel.app");
     expect(sentEmails.at(-1)?.to).toBe(email);
@@ -92,6 +102,8 @@ describe.skipIf(!hasDb)("reset de contraseña (RF-04)", () => {
     // segundo uso del mismo token → inválido
     const again = await completePasswordReset(token, "otrapass123");
     expect(again).toEqual({ ok: false, error: "invalid_or_expired" });
+    // el reset revoca también los tokens MCP del usuario
+    expect(await authenticateMcpToken(pat.data.token)).toBeNull();
   });
 
   it("vencer el TTL invalida el token", async () => {

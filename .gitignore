@@ -48,3 +48,6 @@ next-env.d.ts
 # Documentación interna: local por decisión del usuario (no versionar)
 docs/
 TASKS.md
+
+# Token personal de MCP para OpenCode local (nunca commitear)
+.mcp-token

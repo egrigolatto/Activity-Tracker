@@ -57,6 +57,13 @@
       "when": 1797448631576,
       "tag": "0007_needy_oracle",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797593474055,
+      "tag": "0008_tranquil_zaladane",
+      "breakpoints": true
     }
   ]
 }

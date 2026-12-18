@@ -18,11 +18,11 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 ## Activity Tracker — contexto para agentes
 
-**Qué es**: app web full-stack de seguimiento de actividades personales con temporizador de sesiones. MVP completo (Fases 0–7); ver `TASKS.md` para el estado real.
+**Qué es**: app web full-stack de seguimiento de actividades personales con temporizador de sesiones. MVP implementado y desplegado (Fases 0–7 + T7.4/T7.5 con MCP remoto); ver `TASKS.md` para el estado real. PWA offline-first pospuesta (D-34/P-10); tag de versionado planificado (P-11).
 
-**Stack vigente**: Next.js 16 (App Router, `cacheComponents: true` — todo contenido dinámico va en `<Suspense>`/`connection()`), React 19, TypeScript estricto, Tailwind CSS 4, pnpm. Drizzle/Neon y Auth.js integrados.
+**Stack vigente**: Next.js 16 (App Router, `cacheComponents: true` — todo contenido dinámico va en `<Suspense>`/`connection()`), React 19, TypeScript estricto, Tailwind CSS 4, pnpm. Drizzle/Neon, Auth.js (Credentials + Google) y `@modelcontextprotocol/sdk` integrados.
 
-**Comandos**: `pnpm dev` | `pnpm build` | `pnpm lint` | `pnpm typecheck` | `pnpm test` | `pnpm format` | `pnpm test:e2e` | `pnpm db:generate` | `pnpm db:migrate` | `pnpm db:studio`. Variables en `.env.example` (copiar a `.env.local`). Harness e2e Playwright disponible (`pnpm test:e2e`).
+**Comandos**: `pnpm dev` | `pnpm build` | `pnpm lint` | `pnpm typecheck` | `pnpm test` | `pnpm test:coverage` | `pnpm format` | `pnpm format:check` | `pnpm test:e2e` | `pnpm test:e2e:ui` | `pnpm db:generate` | `pnpm db:migrate` | `pnpm db:seed` | `pnpm db:studio`. Variables en `.env.example` (copiar a `.env.local`). Harness e2e Playwright disponible (`pnpm test:e2e`). La documentación interna (`docs/`, `TASKS.md`) está ignorada por Git por decisión del usuario: no forzar su versionado sin pedirlo.
 
 **Reglas inquebrantables** (detalle en `docs/product/business-rules.md` y `docs/decisions.md`):
 1. No almacenar valores derivados (días sin actividad, tiempo total, última actividad): siempre en consulta (RNF-12).

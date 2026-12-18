@@ -1,0 +1,23 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Servidor MCP de Activity Tracker para este proyecto.
+  // Requiere `pnpm dev` en http://localhost:3000 y configurar el token en el
+  // entorno del servicio de OpenCode (no en .env.local, que es de Next):
+  //   opencode service set env ACTIVITY_TRACKER_MCP_TOKEN "atmcp_..."
+  //   opencode service restart
+  // Alternativa local: reemplazar por "Bearer {file:./.mcp-token}" y guardar
+  // el token crudo en .mcp-token (archivo ignorado por Git).
+  // Para producción, cambiar url a https://activity-tracker-delta-sand.vercel.app/api/mcp
+  "mcp": {
+    "servers": {
+      "activity-tracker": {
+        "type": "remote",
+        "url": "http://localhost:3000/api/mcp",
+        "oauth": false,
+        "headers": {
+          "Authorization": "Bearer {env:ACTIVITY_TRACKER_MCP_TOKEN}",
+        },
+      },
+    },
+  },
+}
